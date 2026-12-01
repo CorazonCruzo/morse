@@ -96,6 +96,13 @@ npm run preview  # Preview the production build locally
 - Adaptive progression inspired by [keybr.com](https://www.keybr.com/) and the Koch–Farnsworth CW training method.
 - Everyday EN/RU word lists in `src/data/words.ts` are derived from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018, CC BY-SA 4.0 / MIT).
 
+## License
+
+© 2026 Anastasiia Chestnykh.
+
+- **Code** (`index.html`, `src/`) — [GNU AGPL-3.0-or-later](LICENSE): you may use, modify and share it, and any hosted or derived version must stay open under the same license.
+- **Word lists** (`src/data/words.ts`) — derived from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) / MIT.
+
 ## Contact
 
 Made by **Anastasiia Chestnykh** — [chestnykh.net](https://chestnykh.net/) · [GitHub](https://github.com/CorazonCruzo).

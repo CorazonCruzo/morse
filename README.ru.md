@@ -89,6 +89,13 @@ npm run preview  # предпросмотр production-сборки
 - Адаптивная методика вдохновлена [keybr.com](https://www.keybr.com/) и методом Коха–Фарнсворта.
 - Частотные списки повседневных слов в `src/data/words.ts` подготовлены на основе [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018, CC BY-SA 4.0 / MIT).
 
+## Лицензия
+
+© 2026 Anastasiia Chestnykh.
+
+- **Код** (`index.html`, `src/`) — [GNU AGPL-3.0-or-later](LICENSE): можно использовать, изменять и распространять, но любая доработанная или развёрнутая версия должна оставаться открытой под той же лицензией.
+- **Словари** (`src/data/words.ts`) — на основе [FrequencyWords](https://github.com/hermitdave/FrequencyWords) под лицензиями [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) / MIT.
+
 ## Контакты
 
 Автор — **Anastasiia Chestnykh** — [chestnykh.net](https://chestnykh.net/) · [GitHub](https://github.com/CorazonCruzo).
