@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Морзе — адаптивный тренажёр азбуки Морзе</title>
+    <meta
+      name="description"
+      content="Адаптивный тренажёр азбуки Морзе в духе Keybr: постепенное открытие букв, слуховой приём, чтение, телеграфный ключ, симулятор эфира и экспорт в WAV."
+    />
+    <meta property="og:title" content="Морзе — адаптивный тренажёр азбуки Морзе" />
+    <meta
+      property="og:description"
+      content="Учите азбуку Морзе как слепую печать в Keybr: адаптивное открытие букв, живой звук без задержек, симулятор эфира и своя студия .WAV."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://morse.chestnykh.net/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('morse-keybr-v1');
+          var parsed = raw ? JSON.parse(raw) : null;
+          var mode = parsed && parsed.themeSystemMigrated && parsed.settings && parsed.settings.themeMode
+            ? parsed.settings.themeMode
+            : 'system';
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && sysDark);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F8F9FA] text-[#1E232A] antialiased dark:bg-[#090B10] dark:text-[#F8FAFC]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
