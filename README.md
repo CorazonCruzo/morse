@@ -1,62 +1,72 @@
 <div align="center">
 
-# Морзе
+# Morse
 
-**Адаптивный тренажёр азбуки Морзе в духе Keybr — прямо в браузере.**
+**An adaptive Morse code trainer in the spirit of Keybr — right in your browser.**
 
-Учите морзянку на слух, глазами и на телеграфном ключе: буквы открываются по одной по мере запоминания,
-подсказки исчезают сами, а симулятор эфира складывает из уже выученных букв настоящие слова и радиограммы.
+Learn Morse by ear, by sight, and on a telegraph key: characters unlock one by one as your reflex settles,
+hints fade away automatically, and a live radio simulator turns your unlocked letters into real words and radiograms.
 
-[**Открыть Морзе → morse.chestnykh.net**](https://morse.chestnykh.net/)
+[**Open Morse → morse.chestnykh.net**](https://morse.chestnykh.net/)
 
-[Сообщить о проблеме](https://github.com/CorazonCruzo/morse/issues) · ⭐ [Поставить звезду на GitHub](https://github.com/CorazonCruzo/morse)
+[По-русски](README.ru.md) · [Report a problem](https://github.com/CorazonCruzo/morse/issues) · ⭐ [Star on GitHub](https://github.com/CorazonCruzo/morse)
+
+![Adaptive Morse training screen with Character Ladder, Rhythm Strip, and multi-mode round track](media/trainer.jpg)
 
 </div>
 
-> Азбука Морзе — это не таблица точек и тире, а язык ритмов. Вместо зубрёжки всего алфавита сразу тренажёр сочетает метод Коха (знаки с самого начала звучат в живом темпе, а не «по слогам») и адаптивный алгоритм в духе [keybr.com](https://www.keybr.com/): вы стартуете с двух знаков `E` и `T`, а новая буква открывается ровно тогда, когда прежние уже отзываются на автомате.
+> Morse code is not a lookup table of dots and dashes — it is a language of rhythms. Instead of cramming the whole alphabet at once, **Morse** combines the Koch–Farnsworth method (clean, full-speed character timing from day one) with adaptive progression inspired by [keybr.com](https://www.keybr.com/): you start with just `E` and `T`, and each new letter unlocks automatically once your active letters hit 80% confidence.
 
-## Что умеет тренажёр
+## What you can do
 
-- **Адаптивный курс («Тренировка»).**
-  - Старт с двух знаков (`E`, `T`), плавное открытие следующей буквы после достижения **80%** уверенности по открытым знакам.
-  - Алгоритм отслеживает точность, скорость отклика, путаемые пары и сложные связки (биграммы), подмешивая в следующие уровни именно то, где вы запинались.
-  - **Подсказки затухают сами:** пока буква новая, видны капсулы ритма и напев (`di-dah` / напевы ДОСААФ); по мере роста уверенности они бледнеют и исчезают ещё до открытия следующей буквы.
-  - **Три способа в одном уровне** (выбираются галочками в любой комбинации):
-    1. **Приём на слух** — по одному знаку или целыми группами с паузой Фарнсворта (*режим «Словами» оценивает только точность, без штрафа за скорость*).
-    2. **Чтение глазами** — расшифровка подсвеченных точек-тире с мгновенным озвучиванием введённой буквы.
-    3. **Передача ключом** — прямой ключ удержанием `Пробела` (коротко = точка, длинно = тире) или двухклавишный манипулятор `F` (`·`) / `J` (`−`).
-- **Симулятор реального эфира («Эфир»).**
-  - Целые осмысленные слова, короткие фразы и радиограммы, собранные **строго из уже открытых вами букв** (базы по 3000 частотных слов EN и RU + грамматический конструктор фраз).
-  - Прямой ввод в нейтральные ячейки каркаса без конфликтов с клавиатурой: `Пробел` всегда запускает и останавливает звук, `Backspace` стирает, `?` или `→` пропускает непонятую букву без сдвига остальных слов.
-  - Без таймера скорости и без влияния на статистику основного курса — проверяется только точность, а после ответа можно кликнуть по любому слову и переслушать его отдельно.
-  - Опциональный живой шум коротковолнового эфира.
-- **Студия «Свой текст» и экспорт `.WAV`.**
-  - Озвучка любой произвольной фразы (латиница, кириллица, цифры, пунктуация) с живой подсветкой звучащего знака.
-  - Три тембра (`sine`, `warm`, `beacon`), настройка скорости (WPM), тона (Гц), паузы Фарнсворта и шума эфира.
-  - Клиентский синтез и скачивание **44.1 кГц 16-bit PCM `.WAV`** прямо в браузере (можно слушать с телефона офлайн) + кнопка отправки фразы прямо в тренажёр.
-- **Справочник и дерево Морзе («Справочник»).**
-  - Интерактивное SVG-дерево переходов (влево — точка, вправо — тире), карточки всех знаков с озвучкой по клику, слоговыми напевами и радиословами ИКАО/НАТО.
-- **Статистика и приватность («Статистика»).**
-  - Прогресс и спарклайн по каждой букве, матрица частых путаниц и кнопка прицельной тренировки слабых мест.
-  - Всё хранится локально в браузере (`localStorage`) — без аккаунтов, серверов и трекеров. Прогресс можно экспортировать и перенести на другое устройство в одном JSON-файле.
+- **Adaptive Course (*Practice*).**
+  - Starts with 2 symbols (`E`, `T`) and unlocks the next character once active symbols reach **80%** confidence.
+  - Tracks accuracy, reaction speed, confused pairs, and slow letter transitions (bigrams), weaving weak spots gently into upcoming short rounds.
+  - **Self-fading hints:** new symbols show dot/dash capsules and rhythm cues; as confidence grows, hints fade out before the next letter unlocks.
+  - **Three training modes inside one round** (mix any combination with checkboxes):
+    1. **Copy by ear** — single letters or whole Farnsworth word groups (*Whole words mode is untimed and graded on accuracy only*).
+    2. **Read by sight** — decode highlighted dots and dashes with instant audio feedback on each typed letter.
+    3. **Send with key** — straight telegraph key by holding `Space` (short = dot, long = dash) or iambic-style `F` (`·`) / `J` (`−`) buttons.
+- **Live Copy Simulator (*Radio*).**
+  - Real meaningful words, phrases, and 4–6 word radiograms built **strictly from your unlocked letters** (3,000-word EN & RU frequency lists plus a grammatical phrase builder).
+  - Type directly into neutral crossword-style letter cells — `Space` is always play/stop, `Backspace` erases, `?` or `→` skips a missed letter without shifting the rest of the message, and `Tab` jumps to the next word.
+  - Zero speed timer and zero impact on main course stats; click any word after checking to replay its Morse rhythm on its own. Optional live shortwave radio static.
+- **Custom Text & `.WAV` Studio (*Custom Text*).**
+  - Encode any Latin, Cyrillic, numeric, or punctuated phrase with synchronized live highlighting.
+  - Choose between three synthesized timbres (`Pure sine`, `Warm`, `Beacon`), tweak WPM, pitch (Hz), Farnsworth pause, and radio static.
+  - Export clean **44.1 kHz 16-bit PCM `.WAV`** audio directly in the browser — or send your custom phrase straight into the trainer.
+- **Interactive Reference (*Reference*).**
+  - Clickable dichotomous SVG Morse tree (left = dot `·`, right = dash `−`) that plays each character and lights up its path from `START`.
+  - Searchable character catalog with culturally adapted memory cues for each language:
+    - **English:** international CW rhythm (`di-dah`) + NATO/ICAO callwords + rhythmic memory phrases (`CO-ca-CO-la`, `KANG-a-ROO`, `GOD-SAVE-the-QUEEN`).
+    - **Español:** classic Hispanic mnemonic words (*la regla de la «O»*: `O` = dash `−`, other vowels = dot `·` — `As-no`, `Co-ca-co-la`, `Li-mo-na-da`, `Ven-ti-la-dor`).
+    - **Русский:** classic DOSAAF syllable chants (`ай-даа`, `доо-ми-ки`, `лу-наа-ти-ки`).
+- **Stats & Local Privacy (*Stats*).**
+  - Per-letter confidence bars, progress sparklines, confusion pairs, slow bigrams, and one-click weak-spot drills.
+  - Everything stays in your browser (`localStorage`) — no accounts, servers, or trackers. Export/import your progress as a single JSON file.
 
-## Алфавиты, темы и горячие клавиши
+<p align="center">
+  <img src="media/radio.jpg" width="49%" alt="Radio Copy Simulator with direct-typing letter cells">
+  <img src="media/reference.jpg" width="49%" alt="Interactive Dichotomous Morse Tree highlighting the path to R">
+</p>
 
-- **Алфавиты:** международная латиница (`A–Z`, по умолчанию), русский алфавит (32 буквы, `Ё → Е`) и опционально цифры `0–9`.
-- **Раскладка клавиатуры не важна:** тренажёр и «Эфир» понимают физические клавиши в обеих раскладках (RU/EN) — переключать язык в системе не нужно.
-- **Темы:** автоматическая системная (по умолчанию), высококонтрастная тёмная и спокойная светлая.
+**Languages:** English, Русский, Español — detected automatically from your browser and switchable anytime in the header.
 
-| Клавиша | Действие |
+**Alphabets:** International Latin (`A–Z`), Russian Cyrillic (`32 letters`, `Ё → Е`), plus optional digits `0–9`. Keyboard input works across both Latin and Cyrillic layouts without switching OS input language.
+
+## Keyboard shortcuts
+
+| Key | Action |
 | --- | --- |
-| `Пробел` | Повторить сигнал / слушать и остановить эфир (в режиме «Передача ключом» — телеграфный ключ) |
-| `Enter` | Начать тренировку с экрана знакомства · проверить ответ и перейти дальше в «Эфире» |
-| `?` | Показать подсказку в тренировке · поставить пропуск буквы в «Эфире» |
-| `F` / `J` | Точка (`·`) и тире (`−`) в режиме «Передача ключом» |
-| `Backspace` / `←` `→` / `Tab` | Стереть букву, переместиться по ячейкам или прыгнуть к следующему слову в «Эфире» |
+| `Space` | Replay signal / play & stop audio (acts as straight telegraph key in *Send with key* mode) |
+| `Enter` | Start round from intro card · check answer & advance in *Radio* |
+| `?` | Peek at hint in *Practice* · mark a skipped letter in *Radio* |
+| `F` / `J` | Dot (`·`) and dash (`−`) in *Send with key* mode |
+| `Backspace` / `←` `→` / `Tab` | Erase, move between cells, or jump to the next word in *Radio* |
 
-## Запуск локально
+## Run it locally
 
-Требуется Node.js 20+.
+Requires Node.js 20+.
 
 ```sh
 git clone https://github.com/CorazonCruzo/morse.git
@@ -65,39 +75,28 @@ npm install
 npm run dev
 ```
 
-Приложение откроется на <http://localhost:5190/>.
-
-Доступные команды:
+Then open <http://localhost:5190/>.
 
 ```sh
-npm run dev      # dev-сервер (порт 5190)
-npm test         # модульные тесты (Vitest)
-npm run build    # проверка типов TypeScript и production-сборка в dist/
-npm run preview  # локальный предпросмотр production-сборки
+npm run dev      # Vite dev server on port 5190
+npm test         # Vitest unit test suite
+npm run build    # TypeScript check + production build in dist/
+npm run preview  # Preview the production build locally
 ```
 
-## Как устроено
+## How it's made
 
-- **Фронтенд:** React 19, TypeScript, Vite, Tailwind CSS, иконки [Lucide](https://lucide.dev/).
-- **Звук без аудиофайлов:** собственный Web Audio API синтезатор (`src/engine/audio.ts`) с плавными огибающими без щелчков, паузой Фарнсворта, тремя тембрами и процедурным шумом радиоканала.
-- **Экспорт `.WAV`:** клиентский PCM-генератор (`src/engine/wav.ts`) без сторонних кодеков и серверных вызовов.
-- **Адаптивный движок:** чистый TypeScript-модуль (`src/engine/adaptive.ts`), покрытый модульными тестами (`src/__tests__/morse.test.ts`).
+- **UI:** React 19, TypeScript, Vite, Tailwind CSS, [Lucide](https://lucide.dev/) icons.
+- **Zero-asset Web Audio engine (`src/engine/audio.ts`):** real-time oscillator synthesis with click-free envelopes, Farnsworth spacing, three timbres, straight-key tone, and procedural filtered radio static.
+- **Client-side `.WAV` encoder (`src/engine/wav.ts`):** pure TypeScript 16-bit mono PCM WAV builder with zero external dependencies.
+- **Adaptive engine (`src/engine/adaptive.ts`):** Keybr-style confidence, unlock horizon estimation, confusion matrix, bigram tracking, and 6-group stage generation — covered by unit tests in `src/__tests__/morse.test.ts`.
 
-### Структура `src/`
+## Credits
 
-- `src/engine/adaptive.ts` — расчёт уверенности, открытие новых букв, матрица путаницы, биграммы и генерация уровней.
-- `src/engine/audio.ts` — Web Audio синтезатор, телеграфный ключ и шум эфира.
-- `src/engine/keyer.ts` — классификация длительности нажатий и декодирование кода.
-- `src/engine/wav.ts` — генерация 16-bit PCM `.WAV`.
-- `src/data/alphabets.ts`, `src/data/words.ts`, `src/data/radioMessages.ts` — алфавиты, напевы, частотные словари и конструктор сообщений «Эфира».
-- `src/components/` — экраны тренажёра (`TrainerView`, `RadioView`, `StudioView`, `ReferenceView`, `StatsView`, `AlphabetBar`, `HeaderBar`, `ModeSelector`, `RhythmStrip`).
+- Adaptive progression inspired by [keybr.com](https://www.keybr.com/) and the Koch–Farnsworth CW training method.
+- Everyday EN/RU word lists in `src/data/words.ts` are derived from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018, CC BY-SA 4.0 / MIT).
 
-## Источники и благодарности
+## Contact
 
-- Методика адаптивного открытия знаков вдохновлена [keybr.com](https://www.keybr.com/) и методом Коха–Фарнсворта.
-- Частотные списки повседневных слов в `src/data/words.ts` подготовлены на основе [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018, лицензии CC BY-SA 4.0 / MIT).
-
-## Контакты
-
-Автор — **Anastasiia Chestnykh** — [chestnykh.net](https://chestnykh.net/) · [GitHub](https://github.com/CorazonCruzo).
-Если тренажёр оказался полезным, ⭐ на GitHub очень порадует.
+Made by **Anastasiia Chestnykh** — [chestnykh.net](https://chestnykh.net/) · [GitHub](https://github.com/CorazonCruzo).
+If you find Morse helpful, a ⭐ on GitHub means a lot.

@@ -1,5 +1,7 @@
 export type AlphabetId = 'en' | 'ru';
 
+export type UiLanguage = 'en' | 'ru' | 'es';
+
 export type TrainingMode = 'listen' | 'read' | 'key';
 
 export type ListenSubMode = 'symbol' | 'word';
@@ -21,9 +23,12 @@ export interface SymbolDef {
   syllables: string[];
   chant: string;
   callword?: string;
+  mnemonicEn?: string;
+  mnemonicEs?: string;
   latinTwin?: string;
   ruTwin?: string;
   note?: string;
+  noteKey?: 'ruYo' | 'ruHardSign';
   category: 'letter' | 'digit';
   neighbors: string[];
 }
@@ -53,6 +58,10 @@ export interface LessonCoachBrief {
   headline: string;
   tip: string;
   contrastPair?: [string, string];
+  focusChar?: string;
+  confidencePct?: number;
+  bigramPair?: string;
+  bigramMs?: number;
 }
 
 export interface BigramStats {
@@ -70,6 +79,7 @@ export interface ProgressProfile {
 }
 
 export interface UserSettings {
+  uiLanguage: UiLanguage;
   alphabet: AlphabetId;
   includeDigits: boolean;
   mode: TrainingMode;

@@ -1,7 +1,9 @@
 import { Check, Ear, Eye, Radio } from 'lucide-react';
-import type { ListenSubMode, TrainingMode } from '../types/morse';
+import { getTranslations } from '../i18n';
+import type { ListenSubMode, TrainingMode, UiLanguage } from '../types/morse';
 
 interface ModeSelectorProps {
+  uiLanguage: UiLanguage;
   enabledModes: TrainingMode[];
   listenSubMode: ListenSubMode;
   onToggleMode: (mode: TrainingMode) => void;
@@ -9,15 +11,32 @@ interface ModeSelectorProps {
 }
 
 export function ModeSelector({
+  uiLanguage,
   enabledModes,
   listenSubMode,
   onToggleMode,
   onListenSubModeChange,
 }: ModeSelectorProps) {
+  const t = getTranslations(uiLanguage);
   const modes: { id: TrainingMode; label: string; desc: string; icon: typeof Ear }[] = [
-    { id: 'listen', label: 'Приём на слух', desc: 'Сигнал → буква', icon: Ear },
-    { id: 'read', label: 'Чтение глазами', desc: 'Точки-тире → буква', icon: Eye },
-    { id: 'key', label: 'Передача ключом', desc: 'Буква → ритм', icon: Radio },
+    {
+      id: 'listen',
+      label: t.modeSelector.modes.listen.label,
+      desc: t.modeSelector.modes.listen.desc,
+      icon: Ear,
+    },
+    {
+      id: 'read',
+      label: t.modeSelector.modes.read.label,
+      desc: t.modeSelector.modes.read.desc,
+      icon: Eye,
+    },
+    {
+      id: 'key',
+      label: t.modeSelector.modes.key.label,
+      desc: t.modeSelector.modes.key.desc,
+      icon: Radio,
+    },
   ];
 
   const hasListen = enabledModes.includes('listen');
@@ -26,7 +45,7 @@ export function ModeSelector({
     <div className="flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-[#5A6270] dark:text-[#CBD5E1]">
-          В одном уровне:
+          {t.modeSelector.inOneLevel}
         </span>
 
         {modes.map((m) => {
@@ -43,10 +62,10 @@ export function ModeSelector({
               onClick={() => onToggleMode(m.id)}
               title={
                 isOnlyChecked
-                  ? 'Должен остаться хотя бы один выбранный способ'
+                  ? t.modeSelector.mustKeepOne
                   : checked
-                    ? `Убрать «${m.label}» из уровня`
-                    : `Включить «${m.label}» в уровень`
+                    ? t.modeSelector.removeMode(m.label)
+                    : t.modeSelector.addMode(m.label)
               }
               className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
                 checked
@@ -95,11 +114,11 @@ export function ModeSelector({
                 : 'text-[#6B7280] hover:text-[#1E232A] dark:text-[#CBD5E1] dark:hover:text-[#FFFFFF]'
             }`}
           >
-            По знаку
+            {t.modeSelector.bySymbol}
           </button>
           <button
             type="button"
-            title="Целая группа звучит разом — оценивается только точность, скорость не штрафуется"
+            title={t.modeSelector.byWordTitle}
             onClick={() => onListenSubModeChange('word')}
             className={`rounded-lg px-2.5 py-1 font-medium transition ${
               listenSubMode === 'word'
@@ -107,7 +126,7 @@ export function ModeSelector({
                 : 'text-[#6B7280] hover:text-[#1E232A] dark:text-[#CBD5E1] dark:hover:text-[#FFFFFF]'
             }`}
           >
-            Словами (без таймера)
+            {t.modeSelector.byWord}
           </button>
         </div>
       )}

@@ -3,6 +3,7 @@ import { Play, Search } from 'lucide-react';
 import { formatCodePretty, getSymbolsForAlphabet } from '../data/alphabets';
 import { getConfidenceZone } from '../engine/adaptive';
 import { morseAudio } from '../engine/audio';
+import { getLocalizedSymbolCues, getTranslations } from '../i18n';
 import type { ProgressProfile, SymbolDef, UserSettings } from '../types/morse';
 
 interface ReferenceViewProps {
@@ -60,6 +61,8 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
   const [filterKind, setFilterKind] = useState<'all' | 'unlocked' | 'digits'>('all');
   const [selectedCode, setSelectedCode] = useState<string>('');
 
+  const t = getTranslations(settings.uiLanguage);
+
   const catalog = useMemo(
     () => getSymbolsForAlphabet(settings.alphabet, true),
     [settings.alphabet],
@@ -76,6 +79,9 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
   const treeNodes = useMemo(() => buildBinaryTreePositions(4), []);
 
   const selectedSymbol = selectedCode ? byCode[selectedCode] ?? null : null;
+  const selectedCues = selectedSymbol
+    ? getLocalizedSymbolCues(selectedSymbol, settings.uiLanguage, settings.alphabet)
+    : null;
 
   const playSymbol = useCallback(
     (sym: SymbolDef) => {
@@ -115,16 +121,18 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
       if (filterKind === 'unlocked' && !profile.symbols[sym.char]?.unlocked) return false;
       if (filterKind === 'digits' && sym.category !== 'digit') return false;
       if (!q) return true;
+      const cues = getLocalizedSymbolCues(sym, settings.uiLanguage, settings.alphabet);
       return (
         sym.char.includes(q) ||
-        sym.chant.toUpperCase().includes(q) ||
+        cues.chant.toUpperCase().includes(q) ||
+        (cues.memoryCue && cues.memoryCue.toUpperCase().includes(q)) ||
         sym.code.includes(q) ||
         (sym.callword && sym.callword.toUpperCase().includes(q)) ||
-        (sym.ruTwin && sym.ruTwin.toUpperCase().includes(q)) ||
-        (sym.latinTwin && sym.latinTwin.includes(q))
+        (sym.latinTwin && sym.latinTwin.includes(q)) ||
+        (settings.uiLanguage === 'ru' && sym.ruTwin && sym.ruTwin.toUpperCase().includes(q))
       );
     });
-  }, [catalog, filterKind, profile.symbols, query]);
+  }, [catalog, filterKind, profile.symbols, query, settings.uiLanguage, settings.alphabet]);
 
   return (
     <div className="space-y-5">
@@ -133,21 +141,26 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-              Дихотомическое дерево Морзе
+              {t.reference.treeTitle}
             </h2>
             <p className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-              От корня влево ведёт короткая <strong>точка (·)</strong>, вправо — длинное <strong>тире (−)</strong>. Нажмите любой узел, чтобы услышать знак и подсветить маршрут.
+              {t.reference.treeSubtitle}
             </p>
           </div>
-          {selectedSymbol && (
+          {selectedSymbol && selectedCues && (
             <div className="flex items-center gap-2 rounded-xl border border-[#DCE3F8] bg-[#EEF2FF] px-3 py-1.5 text-xs dark:border-[#4B68A1] dark:bg-[#1B2E54] dark:text-[#F8FAFC]">
               <span className="font-mono text-sm font-bold text-[#3B5BDB] dark:text-[#93C5FD]">
                 {selectedSymbol.display}
               </span>
               <span className="font-mono">{formatCodePretty(selectedSymbol.code)}</span>
               <span className="text-[#5A6270] dark:text-[#DBEAFE]">
-                «{selectedSymbol.chant}»
+                «{selectedCues.chant}»
               </span>
+              {selectedCues.memoryCue && settings.uiLanguage !== 'ru' && (
+                <span className="text-[#5A6270] dark:text-[#93C5FD]">
+                  · {selectedCues.memoryCue}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -204,27 +217,29 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
                       x={node.x}
                       y={node.y + 4}
                       textAnchor="middle"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="700"
                       fill="#FFFFFF"
                     >
-                      СТАРТ
+                      {t.reference.treeStart}
                     </text>
                     <text
-                      x={node.x - 90}
-                      y={node.y + 22}
+                      x={node.x - 120}
+                      y={node.y - 2}
+                      textAnchor="end"
                       fontSize="11"
                       fill={isDark ? '#CBD5E1' : '#6B7280'}
                     >
-                      ← · точка
+                      {t.reference.treeDot}
                     </text>
                     <text
-                      x={node.x + 48}
-                      y={node.y + 22}
+                      x={node.x + 120}
+                      y={node.y - 2}
+                      textAnchor="start"
                       fontSize="11"
                       fill={isDark ? '#CBD5E1' : '#6B7280'}
                     >
-                      тире − →
+                      {t.reference.treeDash}
                     </text>
                   </g>
                 );
@@ -297,15 +312,7 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
         </div>
 
         <p className="mt-2 text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
-          {settings.alphabet === 'ru' ? (
-            <>
-              Примечание: 5-элементные знаки (<strong>Э</strong> <code>··−··</code>, <strong>Ъ</strong> <code>−−·−−</code> и цифры <strong>0–9</strong>) продолжают дерево на 5-м уровне и приведены в таблице ниже.
-            </>
-          ) : (
-            <>
-              Примечание: цифры <strong>0–9</strong> состоят из 5 элементов, продолжают дерево на 5-м уровне и приведены в таблице ниже.
-            </>
-          )}
+          {settings.alphabet === 'ru' ? t.reference.treeNoteRu : t.reference.treeNoteEn}
         </p>
       </section>
 
@@ -313,7 +320,7 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
       <section className="rounded-2xl border border-[#E6E9EF] bg-white p-5 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-            Таблица знаков и напевов
+            {t.reference.tableTitle}
           </h2>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -323,7 +330,7 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Буква, код или напев..."
+                placeholder={t.reference.searchPlaceholder}
                 className="rounded-lg border border-[#E6E9EF] bg-[#F8F9FA] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#0D1119] dark:text-[#FFFFFF] dark:placeholder-[#94A3B8] dark:focus:border-[#60A5FA]"
               />
             </div>
@@ -331,9 +338,9 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
             <div className="flex rounded-lg border border-[#E6E9EF] bg-[#F8F9FA] p-0.5 text-xs dark:border-[#3A4866] dark:bg-[#0D1119]">
               {(
                 [
-                  ['all', 'Все'],
-                  ['unlocked', 'Открытые'],
-                  ['digits', 'Цифры'],
+                  ['all', t.reference.filterAll],
+                  ['unlocked', t.reference.filterUnlocked],
+                  ['digits', t.reference.filterDigits],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -358,6 +365,19 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
             const st = profile.symbols[sym.char];
             const unlocked = Boolean(st?.unlocked);
             const confPct = Math.round((st?.confidence ?? 0) * 100);
+            const cues = getLocalizedSymbolCues(sym, settings.uiLanguage, settings.alphabet);
+
+            const metaParts = [
+              sym.callword ? `${t.reference.callwordPrefix} ${sym.callword}` : null,
+              settings.uiLanguage === 'ru'
+                ? sym.latinTwin
+                  ? `${t.reference.latinPrefix} ${sym.latinTwin}`
+                  : sym.ruTwin
+                    ? `${t.reference.ruPrefix} ${sym.ruTwin}`
+                    : null
+                : cues.memoryCue,
+            ].filter(Boolean);
+
             return (
               <button
                 key={sym.char}
@@ -374,17 +394,11 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
                       {formatCodePretty(sym.code)}
                     </div>
                     <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-                      {sym.chant}
+                      {cues.chant}
                     </div>
-                    {(sym.callword || sym.latinTwin || sym.ruTwin) && (
+                    {metaParts.length > 0 && (
                       <div className="text-[10px] text-[#6B7280] dark:text-[#94A3B8]">
-                        {[
-                          sym.callword ? `ICAO: ${sym.callword}` : null,
-                          sym.latinTwin ? `Лат. ${sym.latinTwin}` : null,
-                          sym.ruTwin ? `Рус. ${sym.ruTwin}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                        {metaParts.join(' · ')}
                       </div>
                     )}
                   </div>
@@ -393,7 +407,7 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
                 <div className="flex flex-col items-end gap-1">
                   <Play className="h-3.5 w-3.5 text-[#3B5BDB] dark:text-[#60A5FA]" />
                   <span className="text-[10px] tabular-nums text-[#6B7280] dark:text-[#CBD5E1]">
-                    {unlocked ? `${confPct}%` : 'закрыта'}
+                    {unlocked ? `${confPct}%` : t.reference.locked}
                   </span>
                 </div>
               </button>
@@ -402,14 +416,12 @@ export function ReferenceView({ profile, settings, isDark }: ReferenceViewProps)
         </div>
       </section>
 
-      {/* Brief History Card */}
+      {/* Brief History & Mnemonics Card */}
       <section className="rounded-2xl border border-[#E6E9EF] bg-white p-5 text-xs leading-relaxed text-[#4B5563] shadow-sm dark:border-[#303D56] dark:bg-[#151B28] dark:text-[#E2E8F0]">
         <h3 className="mb-2 text-sm font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-          Краткая история кода и русских напевов
+          {t.reference.historyTitle}
         </h3>
-        <p>
-          У истоков электрического телеграфа стоит <strong>Павел Шиллинг</strong>, показавший в Санкт-Петербурге в <strong>1832 году</strong> первый действующий электромагнитный телеграф. Вдохновившись этими опытами, <strong>Сэмюэл Морзе</strong> и <strong>Альфред Вейл</strong> в 1837–1844 годах создали американский точечно-тиресный код, который в <strong>1848 году</strong> доработал немецкий инженер <strong>Фридрих Гёрке</strong>. В <strong>1856 году</strong> в России утвердили кириллический табель, сопоставив русские буквы с близкими по звучанию латинскими, а в отечественной школе радистов родились «напевы» — словесные ритмы, позволяющие слышать букву целиком как мелодию, не считая точки и тире.
-        </p>
+        <p>{t.reference.historyBody}</p>
       </section>
     </div>
   );

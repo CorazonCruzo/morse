@@ -7,6 +7,7 @@ import {
   getConfidenceZone,
 } from '../engine/adaptive';
 import { morseAudio } from '../engine/audio';
+import { getLocalizedSymbolCues, getTranslations } from '../i18n';
 import type { AlphabetId, ProgressProfile, SymbolDef, UserSettings } from '../types/morse';
 
 interface AlphabetBarProps {
@@ -29,12 +30,16 @@ export function AlphabetBar({
   const [selectedChar, setSelectedChar] = useState<string | null>(null);
   const [activeElemIdx, setActiveElemIdx] = useState<number | null>(null);
 
+  const t = getTranslations(settings.uiLanguage);
   const catalog = getSymbolsForAlphabet(settings.alphabet, settings.includeDigits);
   const letters = catalog.filter((s) => s.category === 'letter');
   const digits = catalog.filter((s) => s.category === 'digit');
   const symbolMap = getSymbolMap(settings.alphabet, true);
 
   const selectedSymbol: SymbolDef | null = selectedChar ? symbolMap[selectedChar] ?? null : null;
+  const selectedCues = selectedSymbol
+    ? getLocalizedSymbolCues(selectedSymbol, settings.uiLanguage, settings.alphabet)
+    : null;
   const selectedStats = selectedChar ? profile.symbols[selectedChar] : undefined;
 
   const unlockedCount = catalog.filter((s) => profile.symbols[s.char]?.unlocked).length;
@@ -95,7 +100,7 @@ export function AlphabetBar({
         key={sym.char}
         type="button"
         onClick={() => setSelectedChar((prev) => (prev === sym.char ? null : sym.char))}
-        title={`${sym.display} · ${formatCodePretty(sym.code)}${unlocked ? ` · ${Math.round(conf * 100)}%` : ' · закрыта'}`}
+        title={`${sym.display} · ${formatCodePretty(sym.code)}${unlocked ? ` · ${Math.round(conf * 100)}%` : ` · ${t.alphabetBar.tileLocked}`}`}
         className={`relative flex h-9 w-8 flex-col items-center justify-center rounded-lg border text-xs font-semibold transition hover:-translate-y-0.5 ${tileStyle} ${
           isFocus
             ? 'ring-2 ring-[#3B5BDB] ring-offset-1 dark:ring-[#60A5FA] dark:ring-offset-[#151B28]'
@@ -133,21 +138,19 @@ export function AlphabetBar({
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-[#5A6270] dark:text-[#CBD5E1]">
           <span className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-            Шкала знаков
+            {t.alphabetBar.title}
           </span>
           <span>·</span>
-          <span className="tabular-nums">
-            Открыто <strong className="dark:text-[#FFFFFF]">{unlockedCount}</strong> из {catalog.length}
-          </span>
+          <span className="tabular-nums">{t.alphabetBar.unlockedOf(unlockedCount, catalog.length)}</span>
           <span>·</span>
           <span className="tabular-nums">
-            Освоено <strong className="dark:text-[#FFFFFF]">{masteredCount}</strong>
+            {t.alphabetBar.mastered} <strong className="dark:text-[#FFFFFF]">{masteredCount}</strong>
           </span>
 
           {horizon.nextChar && (
             <div className="ml-1 flex items-center gap-2 rounded-lg bg-[#F4F6FD] px-2.5 py-0.5 text-[11px] dark:border dark:border-[#384C72] dark:bg-[#1B263F]">
               <span className="text-[#4B5563] dark:text-[#E2E8F0]">
-                До открытия{' '}
+                {t.alphabetBar.untilUnlock}{' '}
                 <strong className="font-mono text-[#3B5BDB] dark:text-[#93C5FD]">
                   {horizon.nextChar}
                 </strong>
@@ -163,13 +166,7 @@ export function AlphabetBar({
                 {horizon.readinessPct}%
               </span>
               <span className="text-[#6B7280] dark:text-[#CBD5E1]">
-                (~{horizon.estRoundsLeft}{' '}
-                {horizon.estRoundsLeft === 1
-                  ? 'раунд'
-                  : horizon.estRoundsLeft <= 4
-                    ? 'раунда'
-                    : 'раундов'}
-                )
+                ({t.alphabetBar.estRounds(horizon.estRoundsLeft)})
               </span>
             </div>
           )}
@@ -177,13 +174,13 @@ export function AlphabetBar({
 
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6B7280] dark:text-[#CBD5E1]">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-[#E03131] dark:bg-[#FB7185]" /> учу (&lt;40%)
+            <span className="h-2 w-2 rounded-full bg-[#E03131] dark:bg-[#FB7185]" /> {t.alphabetBar.legendWeak}
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-[#E67700] dark:bg-[#FBBF24]" /> крепнет (40–79%)
+            <span className="h-2 w-2 rounded-full bg-[#E67700] dark:bg-[#FBBF24]" /> {t.alphabetBar.legendLearning}
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-[#2B8A3E] dark:bg-[#34D399]" /> освоено (≥80%)
+            <span className="h-2 w-2 rounded-full bg-[#2B8A3E] dark:bg-[#34D399]" /> {t.alphabetBar.legendMastered}
           </span>
         </div>
       </div>
@@ -198,7 +195,7 @@ export function AlphabetBar({
         )}
       </div>
 
-      {selectedSymbol && (
+      {selectedSymbol && selectedCues && (
         <div className="mt-3 rounded-xl border border-[#DCE3F8] bg-[#F8FAFF] p-3 text-xs dark:border-[#3A4D73] dark:bg-[#0D1119]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -212,7 +209,7 @@ export function AlphabetBar({
                     {formatCodePretty(selectedSymbol.code)}
                   </span>
                   <div className="flex items-center gap-1">
-                    {selectedSymbol.syllables.map((syl, i) => (
+                    {selectedCues.syllables.map((syl, i) => (
                       <span
                         key={i}
                         className={`rounded px-1.5 py-0.5 font-mono text-[11px] transition ${
@@ -229,15 +226,26 @@ export function AlphabetBar({
 
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280] dark:text-[#CBD5E1]">
                   {selectedSymbol.callword && (
-                    <span>Радиослово: <strong className="dark:text-white">{selectedSymbol.callword}</strong></span>
+                    <span>
+                      {t.alphabetBar.callword}{' '}
+                      <strong className="dark:text-white">{selectedSymbol.callword}</strong>
+                    </span>
                   )}
-                  {selectedSymbol.latinTwin && (
-                    <span>Латинский двойник: <strong className="dark:text-white">{selectedSymbol.latinTwin}</strong></span>
+                  {selectedCues.memoryCue && (
+                    <span>
+                      {settings.uiLanguage === 'ru'
+                        ? selectedSymbol.ruTwin
+                          ? t.alphabetBar.ruTwin
+                          : t.alphabetBar.latinTwin
+                        : t.alphabetBar.memoryCueLabel}{' '}
+                      <strong className="dark:text-white">
+                        {settings.uiLanguage === 'ru'
+                          ? selectedSymbol.ruTwin ?? selectedSymbol.latinTwin
+                          : selectedCues.memoryCue}
+                      </strong>
+                    </span>
                   )}
-                  {selectedSymbol.ruTwin && (
-                    <span>Русский аналог: <strong className="dark:text-white">{selectedSymbol.ruTwin}</strong></span>
-                  )}
-                  {selectedSymbol.note && <span>· {selectedSymbol.note}</span>}
+                  {selectedCues.note && <span>· {selectedCues.note}</span>}
                 </div>
               </div>
             </div>
@@ -249,7 +257,7 @@ export function AlphabetBar({
                 className="flex items-center gap-1 rounded-lg bg-[#3B5BDB] px-2.5 py-1.5 font-medium text-white transition hover:bg-[#324EC2] dark:bg-[#4F75FF] dark:hover:bg-[#6688FF]"
               >
                 <Play className="h-3.5 w-3.5" />
-                Прослушать
+                {t.alphabetBar.listen}
               </button>
 
               {selectedStats?.unlocked ? (
@@ -259,7 +267,7 @@ export function AlphabetBar({
                   className="flex items-center gap-1 rounded-lg border border-[#D4DCF5] bg-white px-2.5 py-1.5 font-medium text-[#1E232A] transition hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3F5175] dark:bg-[#1C2436] dark:text-[#F8FAFC] dark:hover:border-[#60A5FA]"
                 >
                   <Target className="h-3.5 w-3.5" />
-                  Сделать фокусной
+                  {t.alphabetBar.setFocus}
                 </button>
               ) : (
                 <button
@@ -268,7 +276,7 @@ export function AlphabetBar({
                   className="flex items-center gap-1 rounded-lg border border-[#D4DCF5] bg-white px-2.5 py-1.5 font-medium text-[#1E232A] transition hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3F5175] dark:bg-[#1C2436] dark:text-[#F8FAFC] dark:hover:border-[#60A5FA]"
                 >
                   <Unlock className="h-3.5 w-3.5" />
-                  Открыть до этого знака
+                  {t.alphabetBar.unlockUpTo}
                 </button>
               )}
 
@@ -276,7 +284,7 @@ export function AlphabetBar({
                 type="button"
                 onClick={() => setSelectedChar(null)}
                 className="rounded-lg p-1.5 text-[#6B7280] hover:bg-black/5 dark:text-[#CBD5E1] dark:hover:bg-white/10"
-                title="Закрыть"
+                title={t.alphabetBar.close}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -287,19 +295,27 @@ export function AlphabetBar({
             {selectedStats?.unlocked ? (
               <>
                 <span>
-                  Уверенность: <strong className="dark:text-white">{Math.round(selectedStats.confidence * 100)}%</strong>
+                  {t.alphabetBar.confidence}{' '}
+                  <strong className="dark:text-white">
+                    {Math.round(selectedStats.confidence * 100)}%
+                  </strong>
                 </span>
                 <span>
-                  Попыток: <strong className="dark:text-white">{selectedStats.attempts}</strong> (верно {selectedStats.correct})
+                  {t.alphabetBar.attempts}{' '}
+                  <strong className="dark:text-white">{selectedStats.attempts}</strong> (
+                  {t.alphabetBar.correct} {selectedStats.correct})
                 </span>
                 {selectedStats.attempts > 0 && (
                   <span>
-                    Среднее время: <strong className="dark:text-white">{selectedStats.emaReactionMs} мс</strong>
+                    {t.alphabetBar.avgTime}{' '}
+                    <strong className="dark:text-white">
+                      {selectedStats.emaReactionMs} {t.unitMs}
+                    </strong>
                   </span>
                 )}
                 {getConfusionPartners(selectedSymbol.char, settings.alphabet).length > 0 && (
                   <span>
-                    Путается с:{' '}
+                    {t.alphabetBar.confusedWith}{' '}
                     <strong className="text-[#E03131] dark:text-[#FDA4AF]">
                       {getConfusionPartners(selectedSymbol.char, settings.alphabet)
                         .map((p) => p.char)
@@ -310,7 +326,7 @@ export function AlphabetBar({
               </>
             ) : (
               <span className="flex items-center gap-1">
-                <Lock className="h-3 w-3" /> Знак ещё закрыт — откроется автоматически, когда открытые знаки достигнут 80%
+                <Lock className="h-3 w-3" /> {t.alphabetBar.lockedHint}
               </span>
             )}
           </div>

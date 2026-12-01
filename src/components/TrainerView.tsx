@@ -22,6 +22,11 @@ import { formatCodePretty, getSymbolMap, getSymbolsForAlphabet } from '../data/a
 import { getActiveSymbols, getGroupMode } from '../engine/adaptive';
 import { morseAudio } from '../engine/audio';
 import { classifyPressDuration, codeToSymbol } from '../engine/keyer';
+import {
+  getLocalizedSymbolCues,
+  getTranslations,
+  localizeCoachBrief,
+} from '../i18n';
 import type {
   LessonPlan,
   ProgressProfile,
@@ -77,6 +82,8 @@ export function TrainerView({
   onExitTargetedMode,
   onExitCustomMode,
 }: TrainerViewProps) {
+  const t = getTranslations(settings.uiLanguage);
+
   const symbolMap = useMemo(
     () => getSymbolMap(settings.alphabet, true),
     [settings.alphabet],
@@ -502,14 +509,14 @@ export function TrainerView({
         expectedStats.attempts >= 2 &&
         reactionMs + 150 < expectedStats.emaReactionMs
       ) {
-        setSpeedSpark(`⚡ быстрее себя (${reactionMs} мс)`);
+        setSpeedSpark(t.trainer.speedSpark(reactionMs));
         if (sparkTimerRef.current !== null) window.clearTimeout(sparkTimerRef.current);
         sparkTimerRef.current = window.setTimeout(() => {
           setSpeedSpark(null);
         }, 1800);
       }
     },
-    [expectedStats],
+    [expectedStats, t.trainer],
   );
 
   const advanceCursor = useCallback(
@@ -650,14 +657,23 @@ export function TrainerView({
       if (nextErrCount >= 2) {
         setFeedbackMsg({
           type: 'gentle',
-          text: `Спокойно — похожие знаки сперва путаются. Подсказка открыта на кнопках ниже, нажми «${expectedSymbol.display}»`,
+          text: t.trainer.feedbackGentle(expectedSymbol.display),
         });
       } else {
         setFeedbackMsg({
           type: 'error',
           text: typedDef
-            ? `Нажато ${typedDef.display} (${formatCodePretty(typedDef.code)}), ${activeMode === 'listen' ? 'а сейчас звучит' : 'а нужен знак'} ${expectedSymbol.display} (${formatCodePretty(expectedSymbol.code)})`
-            : `Не совсем: это ${expectedSymbol.display} (${formatCodePretty(expectedSymbol.code)})`,
+            ? t.trainer.feedbackWrongNamed(
+                typedDef.display,
+                formatCodePretty(typedDef.code),
+                activeMode === 'listen',
+                expectedSymbol.display,
+                formatCodePretty(expectedSymbol.code),
+              )
+            : t.trainer.feedbackWrongShort(
+                expectedSymbol.display,
+                formatCodePretty(expectedSymbol.code),
+              ),
         });
       }
     },
@@ -681,6 +697,7 @@ export function TrainerView({
       prevCharInGroup,
       advanceCursor,
       symbolMap,
+      t.trainer,
     ],
   );
 
@@ -732,10 +749,22 @@ export function TrainerView({
         type: nextErrCount >= 2 ? 'gentle' : 'error',
         text:
           nextErrCount >= 2
-            ? `Почти! Ориентируйся на капсулы ритма выше — нужно «${expectedSymbol.display}» (${formatCodePretty(expectedSymbol.code)})`
+            ? t.trainer.feedbackKeyGentle(
+                expectedSymbol.display,
+                formatCodePretty(expectedSymbol.code),
+              )
             : matched
-              ? `Получилось ${formatCodePretty(codeToCheck)} («${matched.display}»), а нужно «${expectedSymbol.display}» (${formatCodePretty(expectedSymbol.code)})`
-              : `Код ${formatCodePretty(codeToCheck)} не подошёл. Попробуй «${expectedSymbol.display}» (${formatCodePretty(expectedSymbol.code)})`,
+              ? t.trainer.feedbackKeyWrongNamed(
+                  formatCodePretty(codeToCheck),
+                  matched.display,
+                  expectedSymbol.display,
+                  formatCodePretty(expectedSymbol.code),
+                )
+              : t.trainer.feedbackKeyUnknown(
+                  formatCodePretty(codeToCheck),
+                  expectedSymbol.display,
+                  formatCodePretty(expectedSymbol.code),
+                ),
       });
     },
     [
@@ -750,6 +779,7 @@ export function TrainerView({
       prevCharInGroup,
       advanceCursor,
       settings.letterCommitGapMs,
+      t.trainer,
     ],
   );
 
@@ -970,6 +1000,13 @@ export function TrainerView({
   ]);
 
   const focusDef = symbolMap[lesson.focusChar];
+  const focusCues = focusDef
+    ? getLocalizedSymbolCues(focusDef, settings.uiLanguage, settings.alphabet)
+    : null;
+  const localizedCoachBrief = useMemo(
+    () => localizeCoachBrief(lesson.coachBrief, symbolMap, settings.uiLanguage, settings.alphabet),
+    [lesson.coachBrief, symbolMap, settings.uiLanguage, settings.alphabet],
+  );
   const pressRatio = Math.min(1.8, pressElapsedMs / settings.keyThresholdMs);
   const currentlyDash = pressElapsedMs >= settings.keyThresholdMs;
 
@@ -988,35 +1025,37 @@ export function TrainerView({
       lesson.coachBrief.kind === 'confusion-pair' ||
       lesson.coachBrief.kind === 'recover');
 
-  const modeShortName: Record<TrainingMode, string> = {
-    listen: 'На слух',
-    read: 'Глазами',
-    key: 'Ключом',
-  };
+  const modeShortName: Record<TrainingMode, string> = t.trainer.modeShort;
 
   const introModeInstruction =
     settings.enabledModes.length > 1
-      ? `Нажми на карточки ниже (или на эти буквы на клавиатуре), чтобы послушать ритм — описание останется на месте. Когда будешь готов, жми «Начать тренировку»: внутри одного уровня по очереди пройдут выбранные этапы (${settings.enabledModes.map((m) => modeShortName[m].toLowerCase()).join(' → ')}).`
+      ? t.trainer.introMulti(
+          settings.enabledModes.map((m) => modeShortName[m].toLowerCase()).join(' → '),
+        )
       : activeMode === 'listen'
-        ? 'Нажми на карточки ниже (или на эти буквы на клавиатуре), чтобы послушать ритм — описание останется на месте. Когда будешь готов, жми «Начать тренировку»: прозвучит сигнал, а ты просто нажмёшь нужную букву.'
+        ? t.trainer.introListen
         : activeMode === 'read'
-          ? 'Посмотри на точки и тире на карточках ниже (кликни, чтобы услышать их). Когда будешь готов, жми «Начать тренировку»: читай подсвеченные точки-тире и нажимай нужную букву.'
-          : 'Послушай ритм карточек ниже, затем жми «Начать тренировку»: передавай подсвеченную букву коротким/длинным нажатием Пробела или кнопками F (·) и J (−).';
+          ? t.trainer.introRead
+          : t.trainer.introKey;
+
+  const unlockedBannerDef = unlockedBannerChar ? symbolMap[unlockedBannerChar] : null;
+  const unlockedBannerCues = unlockedBannerDef
+    ? getLocalizedSymbolCues(unlockedBannerDef, settings.uiLanguage, settings.alphabet)
+    : null;
 
   return (
     <div className="space-y-4">
       {/* Banner when a new symbol was unlocked */}
-      {unlockedBannerChar && symbolMap[unlockedBannerChar] && (
+      {unlockedBannerChar && unlockedBannerDef && unlockedBannerCues && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B2F2BB] bg-[#EBFBEE] px-4 py-3 text-xs text-[#1E232A] dark:border-[#22C55E]/70 dark:bg-[#0D2B1E] dark:text-[#ECFDF5]">
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-4 w-4 text-[#2B8A3E] dark:text-[#4ADE80]" />
             <span>
-              Новый уровень! Открыт знак{' '}
+              {t.trainer.unlockBannerTitle}{' '}
               <strong className="font-mono text-sm">
-                {symbolMap[unlockedBannerChar].display}
+                {unlockedBannerDef.display}
               </strong>{' '}
-              ({formatCodePretty(symbolMap[unlockedBannerChar].code)} · «
-              {symbolMap[unlockedBannerChar].chant}»)
+              ({formatCodePretty(unlockedBannerDef.code)} · «{unlockedBannerCues.chant}»)
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -1025,14 +1064,14 @@ export function TrainerView({
               onClick={() => playSymbolPreview(unlockedBannerChar)}
               className="rounded-lg bg-[#2B8A3E] px-2.5 py-1 font-medium text-white hover:bg-[#237032] dark:bg-[#16A34A] dark:hover:bg-[#22C55E]"
             >
-              Послушать
+              {t.trainer.listenBtn}
             </button>
             <button
               type="button"
               onClick={onDismissBanner}
               className="rounded-lg px-2 py-1 text-[#5A6270] hover:bg-black/5 dark:text-[#CBD5E1] dark:hover:bg-white/10"
             >
-              Скрыть
+              {t.trainer.hideBtn}
             </button>
           </div>
         </div>
@@ -1055,15 +1094,15 @@ export function TrainerView({
                   : 'text-[#3B5BDB] dark:text-[#60A5FA]'
               }`}
             />
-            <span>{lastRound.praiseText ?? 'Раунд завершён!'}</span>
+            <span>{lastRound.praiseText ?? t.trainer.roundDoneDefault}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
             <span className="text-[#6B7280] dark:text-[#CBD5E1]">
               {Math.round((lastRound.correctFirstTry / lastRound.total) * 100)}%
               {lastRound.avgReactionMs !== null
-                ? ` · ${lastRound.avgReactionMs} мс`
-                : ' · без учёта скорости'}
+                ? ` · ${lastRound.avgReactionMs} ${t.unitMs}`
+                : ` · ${t.trainer.noSpeedTimer}`}
             </span>
             {deltaEntries.map(([ch, d]) => (
               <span
@@ -1083,14 +1122,15 @@ export function TrainerView({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-[#EEF2FF] px-2.5 py-1 font-medium text-[#3B5BDB] dark:border dark:border-[#3B4F7A] dark:bg-[#1A2744] dark:text-[#BFDBFE]">
-              Фокус: <strong className="dark:text-white">{focusDef?.display ?? lesson.focusChar}</strong>
-              {focusDef && expectedConfidence < 0.8 ? ` · «${focusDef.chant}»` : ''}
+              {t.trainer.focusLabel}{' '}
+              <strong className="dark:text-white">{focusDef?.display ?? lesson.focusChar}</strong>
+              {focusCues && expectedConfidence < 0.8 ? ` · «${focusCues.chant}»` : ''}
             </span>
 
             {streak >= 3 && (
               <span className="flex items-center gap-1 rounded-lg bg-[#FFF9DB] px-2.5 py-1 font-semibold text-[#D97706] dark:border dark:border-[#F59E0B]/60 dark:bg-[#2D1F0A] dark:text-[#FDE68A]">
                 <Flame className="h-3.5 w-3.5" />
-                Поток ×{streak}
+                {t.trainer.streakLabel(streak)}
               </span>
             )}
 
@@ -1107,7 +1147,7 @@ export function TrainerView({
                 onClick={onExitTargetedMode}
                 className="rounded-lg border border-[#FAD2D2] bg-[#FFF5F5] px-2.5 py-1 font-medium text-[#E03131] hover:bg-[#FFE3E3] dark:border-[#FB7185]/70 dark:bg-[#33131E] dark:text-[#FECDD3]"
               >
-                Прицельно: слабые места ×
+                {t.trainer.targetedBadge}
               </button>
             )}
 
@@ -1117,7 +1157,7 @@ export function TrainerView({
                 onClick={onExitCustomMode}
                 className="rounded-lg border border-[#D4DCF5] bg-[#EEF2FF] px-2.5 py-1 font-medium text-[#3B5BDB] hover:bg-[#E0E7FF] dark:border-[#60A5FA]/70 dark:bg-[#1B2E54] dark:text-[#DBEAFE] dark:hover:bg-[#243B6B]"
               >
-                Свой текст: «{lesson.customTitle ?? 'фраза'}» ×
+                {t.trainer.customBadge(lesson.customTitle ?? t.trainer.customFallbackTitle)}
               </button>
             )}
           </div>
@@ -1127,11 +1167,11 @@ export function TrainerView({
               <button
                 type="button"
                 onClick={handleStartFromIntro}
-                title="Вернуться к текущему раунду (Esc)"
+                title={t.trainer.closeGuideTitle}
                 className="flex items-center gap-1 rounded-lg border border-[#3B5BDB] bg-[#EEF2FF] px-2.5 py-1 font-medium text-[#3B5BDB] transition hover:bg-[#E0E7FF] dark:border-[#60A5FA] dark:bg-[#1B2E54] dark:text-[#DBEAFE] dark:hover:bg-[#243B6B]"
               >
                 <X className="h-3.5 w-3.5" />
-                Закрыть памятку
+                {t.trainer.closeGuide}
               </button>
             ) : !showIntro ? (
               <>
@@ -1141,29 +1181,29 @@ export function TrainerView({
                     morseAudio.stopSequence();
                     setManualHelpOpen(true);
                   }}
-                  title="Открыть памятку и послушать знаки текущего раунда"
+                  title={t.trainer.guideBtnTitle}
                   className="flex items-center gap-1 rounded-lg border border-[#E6E9EF] px-2.5 py-1 font-medium text-[#4B5563] hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA] dark:hover:text-[#FFFFFF]"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
-                  Памятка
+                  {t.trainer.guideBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => setForceReveal((v) => !v)}
-                  title="Показать код и напев (?)"
+                  title={t.trainer.hintBtnTitle}
                   className="flex items-center gap-1 rounded-lg border border-[#E6E9EF] px-2.5 py-1 font-medium text-[#4B5563] hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA] dark:hover:text-[#FFFFFF]"
                 >
                   <HelpCircle className="h-3.5 w-3.5" />
-                  Подсказка (?)
+                  {t.trainer.hintBtn}
                 </button>
                 <button
                   type="button"
                   onClick={onSkipRound}
-                  title={lesson.customMode ? 'Начать фразу с начала' : 'Сгенерировать новый короткий раунд'}
+                  title={lesson.customMode ? t.trainer.restartCustomTitle : t.trainer.newRoundTitle}
                   className="flex items-center gap-1 rounded-lg border border-[#E6E9EF] px-2.5 py-1 font-medium text-[#4B5563] hover:border-[#CBD5E1] hover:text-[#1E232A] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA] dark:hover:text-[#FFFFFF]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  {lesson.customMode ? 'Сначала' : 'Другой раунд'}
+                  {lesson.customMode ? t.trainer.restartCustom : t.trainer.newRound}
                 </button>
               </>
             ) : null}
@@ -1177,17 +1217,19 @@ export function TrainerView({
               <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[#3B5BDB] dark:text-[#60A5FA]" />
               <div>
                 <div className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-                  {lesson.coachBrief.headline}
+                  {localizedCoachBrief.headline}
                 </div>
                 <div className="text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
-                  {lesson.coachBrief.tip}
+                  {localizedCoachBrief.tip}
                 </div>
               </div>
             </div>
 
             {activeContrastPair && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">Сравнить:</span>
+                <span className="text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
+                  {t.trainer.compareLabel}
+                </span>
                 {activeContrastPair.map((c) => {
                   const d = symbolMap[c];
                   if (!d) return null;
@@ -1218,18 +1260,18 @@ export function TrainerView({
               <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE3F8] bg-white px-3 py-1 text-xs font-semibold text-[#3B5BDB] shadow-sm dark:border-[#425B8C] dark:bg-[#1B2B4B] dark:text-[#BFDBFE]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {manualHelpOpen
-                  ? 'Памятка · знаки текущего раунда'
+                  ? t.trainer.guideBadge
                   : isStarterOnboarding
-                    ? 'Быстрый старт · первые 2 знака'
-                    : `Новый знак в курсе: ${introSymbols[0]?.display ?? ''}`}
+                    ? t.trainer.starterBadge
+                    : t.trainer.newLetterBadge(introSymbols[0]?.display ?? '')}
               </div>
 
               <h2 className="mt-3 text-lg font-bold text-[#1E232A] dark:text-[#FFFFFF]">
                 {manualHelpOpen
-                  ? 'Послушай знаки и возвращайся в раунд'
+                  ? t.trainer.guideHeading
                   : isStarterOnboarding
-                    ? 'Два базовых звука: точка (·) и тире (−)'
-                    : `Знакомимся с буквой ${introSymbols[0]?.display ?? ''}`}
+                    ? t.trainer.starterHeading
+                    : t.trainer.newLetterHeading(introSymbols[0]?.display ?? '')}
               </h2>
 
               <p className="mx-auto mt-1.5 max-w-xl text-sm leading-relaxed text-[#4B5563] dark:text-[#E2E8F0]">
@@ -1251,6 +1293,7 @@ export function TrainerView({
                 const isCardActive = previewingChar === sym.char;
                 const isSingleDot = sym.code === '.';
                 const isSingleDash = sym.code === '-';
+                const cues = getLocalizedSymbolCues(sym, settings.uiLanguage, settings.alphabet);
                 return (
                   <button
                     key={sym.char}
@@ -1265,14 +1308,14 @@ export function TrainerView({
                     <div className="flex w-full items-center justify-between">
                       <span className="font-mono text-xs font-medium text-[#6B7280] dark:text-[#CBD5E1]">
                         {isSingleDot
-                          ? 'Короткий сигнал'
+                          ? t.trainer.shortSignal
                           : isSingleDash
-                            ? 'Длинный сигнал'
-                            : sym.callword ?? 'Ритм'}
+                            ? t.trainer.longSignal
+                            : sym.callword ?? t.trainer.rhythmLabel}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-lg bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-semibold text-[#3B5BDB] group-hover:bg-[#3B5BDB] group-hover:text-white dark:bg-[#243760] dark:text-[#BFDBFE] dark:group-hover:bg-[#4F75FF] dark:group-hover:text-white">
                         <Play className="h-3 w-3 fill-current" />
-                        Послушать
+                        {t.trainer.previewBtn}
                       </span>
                     </div>
 
@@ -1300,12 +1343,12 @@ export function TrainerView({
                     </div>
 
                     <div className="mt-2.5 font-mono text-xs font-semibold text-[#3B5BDB] dark:text-[#93C5FD]">
-                      «{sym.chant}»
+                      «{cues.chant}»
                     </div>
 
-                    {(sym.ruTwin || sym.latinTwin) && (
+                    {cues.subBadge && (
                       <div className="mt-1 text-[11px] text-[#6B7280] dark:text-[#CBD5E1]">
-                        {sym.ruTwin ? `как рус. ${sym.ruTwin}` : `лат. ${sym.latinTwin}`}
+                        {cues.subBadge}
                       </div>
                     )}
                   </button>
@@ -1318,26 +1361,26 @@ export function TrainerView({
               <div className="mx-auto mt-4 grid max-w-2xl gap-2 text-left text-[11px] sm:grid-cols-3">
                 <div className="rounded-xl border border-[#DCE3F8] bg-white/80 p-2.5 dark:border-[#2E3E5E] dark:bg-[#151F33]">
                   <div className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-                    1. По одному новому знаку
+                    {t.trainer.mech1Title}
                   </div>
                   <div className="mt-0.5 text-[#5A6270] dark:text-[#CBD5E1]">
-                    Следующая буква откроется сама, когда открытые дойдут до 80%.
+                    {t.trainer.mech1Desc}
                   </div>
                 </div>
                 <div className="rounded-xl border border-[#DCE3F8] bg-white/80 p-2.5 dark:border-[#2E3E5E] dark:bg-[#151F33]">
                   <div className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-                    2. Подсказки исчезают сами
+                    {t.trainer.mech2Title}
                   </div>
                   <div className="mt-0.5 text-[#5A6270] dark:text-[#CBD5E1]">
-                    Пока знак новый, видны точки-тире и напев; по мере запоминания они затухают.
+                    {t.trainer.mech2Desc}
                   </div>
                 </div>
                 <div className="rounded-xl border border-[#DCE3F8] bg-white/80 p-2.5 dark:border-[#2E3E5E] dark:bg-[#151F33]">
                   <div className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-                    3. Сложное возвращается мягко
+                    {t.trainer.mech3Title}
                   </div>
                   <div className="mt-0.5 text-[#5A6270] dark:text-[#CBD5E1]">
-                    Путаемые пары и слабые буквы чаще попадают в следующие короткие уровни.
+                    {t.trainer.mech3Desc}
                   </div>
                 </div>
               </div>
@@ -1352,14 +1395,14 @@ export function TrainerView({
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span>
-                  {manualHelpOpen ? 'Вернуться к тренировке' : 'Начать тренировку'}
+                  {manualHelpOpen ? t.trainer.backToTraining : t.trainer.startTraining}
                 </span>
                 <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px]">
                   Enter
                 </span>
               </button>
               <span className="text-xs text-[#6B7280] dark:text-[#CBD5E1]">
-                Можно нажимать <kbd>Пробел</kbd> или буквы на клавиатуре, чтобы послушать знаки ещё раз
+                {t.trainer.introFooterPre} <kbd>{t.keySpace}</kbd> {t.trainer.introFooterPost}
               </span>
             </div>
           </div>
@@ -1369,7 +1412,7 @@ export function TrainerView({
             {activeMode === 'listen' && settings.soundEnabled && !audioUnlocked && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3B5BDB]/40 bg-[#EEF2FF] px-4 py-3 text-xs dark:border-[#60A5FA]/70 dark:bg-[#1B2E54]">
                 <span className="font-medium text-[#1E232A] dark:text-[#FFFFFF]">
-                  Браузер ждёт клика, чтобы включить звук. Нажми кнопку или <strong>Пробел</strong> — и сигнал зазвучит.
+                  {t.trainer.audioUnlockBanner}
                 </span>
                 <button
                   type="button"
@@ -1377,7 +1420,7 @@ export function TrainerView({
                   className="flex items-center gap-1.5 rounded-lg bg-[#3B5BDB] px-3.5 py-2 font-semibold text-white hover:bg-[#2F4AC4] dark:bg-[#4F75FF] dark:hover:bg-[#6688FF]"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  Включить звук
+                  {t.trainer.enableSound}
                 </button>
               </div>
             )}
@@ -1390,24 +1433,24 @@ export function TrainerView({
                     <Volume2 className="h-4 w-4 text-[#3B5BDB] dark:text-[#60A5FA]" />
                     <span>
                       {isWordListenMode
-                        ? 'Слушай группу целиком и вводи буквы · здесь важна только точность'
-                        : 'Слушай сигнал и нажми нужную букву'}
+                        ? t.trainer.actionListenWord
+                        : t.trainer.actionListenSingle}
                     </span>
                   </>
                 ) : activeMode === 'read' ? (
                   <>
                     <Eye className="h-4 w-4 text-[#3B5BDB] dark:text-[#60A5FA]" />
-                    <span>Расшифруй подсвеченные точки-тире и нажми букву</span>
+                    <span>{t.trainer.actionRead}</span>
                   </>
                 ) : (
                   <>
                     <Radio className="h-4 w-4 text-[#3B5BDB] dark:text-[#60A5FA]" />
                     <span>
-                      Передай букву{' '}
+                      {t.trainer.actionKeyPre}{' '}
                       <span className="mx-0.5 inline-block rounded-md bg-[#EEF2FF] px-2 py-0.5 font-mono text-[#3B5BDB] dark:bg-[#1E3461] dark:text-[#93C5FD]">
                         {expectedSymbol.display}
                       </span>{' '}
-                      ключом
+                      {t.trainer.actionKeyPost}
                     </span>
                   </>
                 )}
@@ -1422,19 +1465,21 @@ export function TrainerView({
                 <span>
                   {activeMode === 'listen'
                     ? isWordListenMode
-                      ? 'Повторить группу'
-                      : 'Повторить сигнал'
+                      ? t.trainer.replayGroup
+                      : t.trainer.replaySignal
                     : activeMode === 'read'
-                      ? 'Озвучить знак'
-                      : 'Послушать образец'}
+                      ? t.trainer.soundHint
+                      : t.trainer.listenSample}
                 </span>
-                {activeMode !== 'key' && <kbd className="ml-0.5">Пробел</kbd>}
+                {activeMode !== 'key' && <kbd className="ml-0.5">{t.keySpace}</kbd>}
               </button>
             </div>
 
             {/* Adaptive Rhythm Strip */}
             <div className="mb-4">
               <RhythmStrip
+                uiLanguage={settings.uiLanguage}
+                alphabet={settings.alphabet}
                 symbol={expectedSymbol}
                 confidence={expectedConfidence}
                 hintMode={settings.hintMode}
@@ -1630,15 +1675,17 @@ export function TrainerView({
                 </span>
               ) : activeMode === 'listen' ? (
                 <span className="text-[#5A6270] dark:text-[#CBD5E1]">
-                  Нажимай букву на клавиатуре (раскладка любая) или кликни по кнопке ниже
+                  {t.trainer.idleListen}
                 </span>
               ) : activeMode === 'read' ? (
                 <span className="text-[#5A6270] dark:text-[#CBD5E1]">
-                  Вводи букву с клавиатуры или кликай ниже · <kbd>Пробел</kbd> озвучить подсказку
+                  {t.trainer.idleReadPre} <kbd>{t.keySpace}</kbd> {t.trainer.idleReadPost}
                 </span>
               ) : (
                 <span className="text-[#5A6270] dark:text-[#CBD5E1]">
-                  Удерживай <kbd>Пробел</kbd> (коротко = ·, длинно = −) или жми <kbd>F</kbd> / <kbd>J</kbd>
+                  {t.trainer.idleKeyPre} <kbd>{t.keySpace}</kbd> {t.trainer.idleKeyMid}{' '}
+                  <kbd>F</kbd> / <kbd>J</kbd>
+                  {t.trainer.idleKeyPost}
                 </span>
               )}
             </div>
@@ -1649,11 +1696,13 @@ export function TrainerView({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1]">
-                      Ваш ритм:
+                      {t.trainer.yourRhythm}
                     </span>
                     <div className="flex min-h-[36px] min-w-[140px] items-center gap-1.5 rounded-lg border border-[#DCE1EA] bg-white px-3 py-1.5 dark:border-[#3A4866] dark:bg-[#151B28]">
                       {keyBuffer.length === 0 ? (
-                        <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">ожидание сигнала…</span>
+                        <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                          {t.trainer.waitingSignal}
+                        </span>
                       ) : (
                         [...keyBuffer].map((el, i) => (
                           <span
@@ -1678,7 +1727,7 @@ export function TrainerView({
                       className="flex items-center gap-1 rounded-lg border border-[#E6E9EF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#4B5563] disabled:opacity-40 dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#F8FAFC]"
                     >
                       <Delete className="h-3.5 w-3.5" />
-                      Стереть
+                      {t.trainer.erase}
                     </button>
                     <button
                       type="button"
@@ -1686,7 +1735,7 @@ export function TrainerView({
                       disabled={!keyBuffer}
                       className="flex items-center gap-1 rounded-lg bg-[#3B5BDB] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40 dark:bg-[#4F75FF]"
                     >
-                      Отправить (Enter)
+                      {t.trainer.submitKey}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -1695,11 +1744,11 @@ export function TrainerView({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <div className="mb-1 flex justify-between text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
-                      <span>Длительность нажатия ключа</span>
+                      <span>{t.trainer.keyPressDuration}</span>
                       <span className="font-mono">
                         {isPressingKey
-                          ? `${Math.round(pressElapsedMs)} мс → ${currentlyDash ? 'ТИРЕ (−)' : 'ТОЧКА (·)'}`
-                          : `порог ${settings.keyThresholdMs} мс`}
+                          ? `${Math.round(pressElapsedMs)} ${t.unitMs} → ${currentlyDash ? t.trainer.keyDash : t.trainer.keyDot}`
+                          : t.trainer.keyThreshold(settings.keyThresholdMs)}
                       </span>
                     </div>
                     <div className="relative h-2.5 overflow-hidden rounded-full bg-[#E6E9EF] dark:bg-[#232D42]">
@@ -1718,8 +1767,10 @@ export function TrainerView({
 
                   <div>
                     <div className="mb-1 flex justify-between text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
-                      <span>Автофиксация по паузе</span>
-                      <span className="font-mono">{settings.letterCommitGapMs} мс</span>
+                      <span>{t.trainer.autoCommitPause}</span>
+                      <span className="font-mono">
+                        {settings.letterCommitGapMs} {t.unitMs}
+                      </span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-[#E6E9EF] dark:bg-[#232D42]">
                       <div
@@ -1751,7 +1802,7 @@ export function TrainerView({
                     }`}
                   >
                     <Radio className="h-4 w-4" />
-                    <span>Ключ (Пробел)</span>
+                    <span>{t.trainer.straightKeyBtn}</span>
                   </button>
 
                   <button
@@ -1760,7 +1811,7 @@ export function TrainerView({
                     className="flex items-center justify-center gap-2 rounded-xl border border-[#DCE1EA] bg-white py-3.5 text-sm font-semibold text-[#1E232A] transition hover:border-[#3B5BDB] active:scale-[0.99] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#FFFFFF] dark:hover:border-[#60A5FA]"
                   >
                     <span className="inline-block h-2.5 w-2.5 rounded-full bg-current" />
-                    <span>Точка (F / .)</span>
+                    <span>{t.trainer.dotBtn}</span>
                   </button>
 
                   <button
@@ -1769,16 +1820,14 @@ export function TrainerView({
                     className="flex items-center justify-center gap-2 rounded-xl border border-[#DCE1EA] bg-white py-3.5 text-sm font-semibold text-[#1E232A] transition hover:border-[#3B5BDB] active:scale-[0.99] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#FFFFFF] dark:hover:border-[#60A5FA]"
                   >
                     <span className="inline-block h-2.5 w-7 rounded-full bg-current" />
-                    <span>Тире (J / -)</span>
+                    <span>{t.trainer.dashBtn}</span>
                   </button>
                 </div>
               </div>
             ) : (
               <div className="mt-5">
                 <div className="mb-2.5 text-center text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-                  {lesson.customMode
-                    ? 'Выбери букву (подсказки · − исчезают сами, когда знак запомнится)'
-                    : 'Выбери подходящую букву (подсказки · − на кнопках исчезнут, когда запомнишь знак)'}
+                  {lesson.customMode ? t.trainer.keypadCustomHint : t.trainer.keypadRegularHint}
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
                   {keypadSymbols.map((sym) => {

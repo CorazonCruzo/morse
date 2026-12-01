@@ -7,6 +7,7 @@ import {
   getTopConfusions,
   getWeakBigrams,
 } from '../engine/adaptive';
+import { getTranslations } from '../i18n';
 import type { MorseAppState, ProgressProfile, UserSettings } from '../types/morse';
 
 interface StatsViewProps {
@@ -59,6 +60,8 @@ export function StatsView({
   const [confirmReset, setConfirmReset] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const t = getTranslations(settings.uiLanguage);
 
   const catalog = getSymbolsForAlphabet(settings.alphabet, settings.includeDigits);
   const symbolMap = getSymbolMap(settings.alphabet, true);
@@ -117,58 +120,69 @@ export function StatsView({
       try {
         const parsed = JSON.parse(String(reader.result)) as MorseAppState;
         if (!parsed || parsed.version !== 1 || !parsed.profiles?.ru || !parsed.profiles?.en) {
-          throw new Error('Неподдерживаемый формат файла');
+          throw new Error(t.stats.importUnsupported);
         }
         onImportState(parsed);
       } catch (err) {
-        setImportError(err instanceof Error ? err.message : 'Ошибка чтения файла');
+        setImportError(err instanceof Error ? err.message : t.stats.importReadError);
       }
     };
     reader.readAsText(file);
     e.target.value = '';
   }
 
+  const alphabetLabel =
+    settings.alphabet === 'ru'
+      ? t.header.alphabetRu.toLowerCase()
+      : t.header.alphabetEn.toLowerCase();
+
   return (
     <div className="space-y-5">
       {/* Top KPI Cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-[#E6E9EF] bg-white p-4 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
-          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">Открыто знаков</div>
+          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
+            {t.stats.unlockedSymbols}
+          </div>
           <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#1E232A] dark:text-[#FFFFFF]">
             {unlocked.length} / {catalog.length}
           </div>
           <div className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-            Раундов пройдено: {profile.roundsCompleted}
+            {t.stats.roundsCompleted} {profile.roundsCompleted}
           </div>
         </div>
 
         <div className="rounded-2xl border border-[#E6E9EF] bg-white p-4 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
-          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">Средняя уверенность</div>
+          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
+            {t.stats.avgConfidence}
+          </div>
           <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
             {avgConf}%
           </div>
           <div className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-            Порог открытия нового: {Math.round(CONFIDENCE_UNLOCK_THRESHOLD * 100)}%
+            {t.stats.unlockThreshold(Math.round(CONFIDENCE_UNLOCK_THRESHOLD * 100))}
           </div>
         </div>
 
         <div className="rounded-2xl border border-[#E6E9EF] bg-white p-4 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
-          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">Точность</div>
+          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">{t.stats.accuracy}</div>
           <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#2B8A3E] dark:text-[#4ADE80]">
             {totalAttempts > 0 ? `${overallAcc}%` : '—'}
           </div>
           <div className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-            Всего попыток: {totalAttempts}
+            {t.stats.totalAttempts} {totalAttempts}
           </div>
         </div>
 
         <div className="rounded-2xl border border-[#E6E9EF] bg-white p-4 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
-          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">Среднее время отклика</div>
+          <div className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
+            {t.stats.avgReaction}
+          </div>
           <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#1E232A] dark:text-[#FFFFFF]">
-            {avgReactionMs > 0 ? `${avgReactionMs} мс` : '—'}
+            {avgReactionMs > 0 ? `${avgReactionMs} ${t.unitMs}` : '—'}
           </div>
           <div className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-            Цель для 100%: ≤ 1250 мс
+            {t.stats.speedGoal}
           </div>
         </div>
       </div>
@@ -178,10 +192,10 @@ export function StatsView({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-              Слабые места и путаемые пары
+              {t.stats.weakSpotsTitle}
             </h2>
             <p className="text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-              Тренажёр автоматически чаще подмешивает эти знаки и связки, но вы можете запустить отдельный прицельный раунд.
+              {t.stats.weakSpotsDesc}
             </p>
           </div>
           <button
@@ -190,18 +204,18 @@ export function StatsView({
             className="flex items-center gap-1.5 rounded-xl bg-[#3B5BDB] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#324EC2] dark:bg-[#4F75FF] dark:hover:bg-[#6688FF]"
           >
             <Target className="h-3.5 w-3.5" />
-            Тренировать слабые места
+            {t.stats.trainWeakBtn}
           </button>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-[#E6E9EF] bg-[#FAFBFC] p-3.5 dark:border-[#2E3B54] dark:bg-[#0D1119]">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5A6270] dark:text-[#CBD5E1]">
-              Часто путаются
+              {t.stats.oftenConfused}
             </h3>
             {confusions.length === 0 ? (
               <p className="text-xs text-[#6B7280] dark:text-[#CBD5E1]">
-                Пока устойчивых путаниц не замечено — продолжайте заниматься.
+                {t.stats.noConfusions}
               </p>
             ) : (
               <ul className="space-y-1.5 text-xs">
@@ -218,7 +232,7 @@ export function StatsView({
                         <span className="font-mono text-[#6B7280] dark:text-[#CBD5E1]">
                           ({exp ? formatCodePretty(exp.code) : ''})
                         </span>{' '}
-                        → путаете с <strong>{act?.display ?? c.actual}</strong>{' '}
+                        {t.stats.confusedArrow} <strong>{act?.display ?? c.actual}</strong>{' '}
                         <span className="font-mono text-[#6B7280] dark:text-[#CBD5E1]">
                           ({act ? formatCodePretty(act.code) : ''})
                         </span>
@@ -235,11 +249,11 @@ export function StatsView({
 
           <div className="rounded-xl border border-[#E6E9EF] bg-[#FAFBFC] p-3.5 dark:border-[#2E3B54] dark:bg-[#0D1119]">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5A6270] dark:text-[#CBD5E1]">
-              Сложные переходы (биграммы)
+              {t.stats.weakBigrams}
             </h3>
             {weakBigrams.length === 0 ? (
               <p className="text-xs text-[#6B7280] dark:text-[#CBD5E1]">
-                Данных по переходам пока немного — статистика появится после нескольких раундов.
+                {t.stats.noBigrams}
               </p>
             ) : (
               <ul className="space-y-1.5 text-xs">
@@ -250,7 +264,7 @@ export function StatsView({
                   >
                     <span className="font-mono text-sm font-semibold">{bg.pair}</span>
                     <span className="tabular-nums text-[#6B7280] dark:text-[#CBD5E1]">
-                      ошибок {Math.round(bg.errorRate * 100)}% · {bg.emaMs} мс
+                      {t.stats.errorsLabel} {Math.round(bg.errorRate * 100)}% · {bg.emaMs} {t.unitMs}
                     </span>
                   </li>
                 ))}
@@ -263,7 +277,7 @@ export function StatsView({
       {/* Per-symbol Keybr-style breakdown */}
       <section className="rounded-2xl border border-[#E6E9EF] bg-white p-5 shadow-sm dark:border-[#303D56] dark:bg-[#151B28]">
         <h2 className="mb-3 text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-          Прогресс по каждому открытому знаку
+          {t.stats.perSymbolTitle}
         </h2>
         <div className="space-y-2">
           {unlocked.map((sym) => {
@@ -305,7 +319,9 @@ export function StatsView({
                   {pct}%
                 </span>
                 <span className="w-24 text-right tabular-nums text-[#5A6270] dark:text-[#CBD5E1]">
-                  {st && st.attempts > 0 ? `${accPct}% · ${st.emaReactionMs}мс` : 'нет попыток'}
+                  {st && st.attempts > 0
+                    ? `${accPct}% · ${st.emaReactionMs}${t.unitMs}`
+                    : t.stats.noAttempts}
                 </span>
                 <div className="hidden sm:block">
                   <Sparkline values={st?.history ?? []} isDark={isDark} />
@@ -325,7 +341,7 @@ export function StatsView({
             className="flex items-center gap-1.5 rounded-lg border border-[#E6E9EF] bg-white px-3 py-1.5 font-medium text-[#1E232A] hover:border-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#F8FAFC] dark:hover:border-[#60A5FA]"
           >
             <Download className="h-3.5 w-3.5" />
-            Экспорт JSON
+            {t.stats.exportJson}
           </button>
 
           <button
@@ -334,7 +350,7 @@ export function StatsView({
             className="flex items-center gap-1.5 rounded-lg border border-[#E6E9EF] bg-white px-3 py-1.5 font-medium text-[#1E232A] hover:border-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#F8FAFC] dark:hover:border-[#60A5FA]"
           >
             <Upload className="h-3.5 w-3.5" />
-            Импорт JSON
+            {t.stats.importJson}
           </button>
           <input
             ref={fileInputRef}
@@ -355,11 +371,11 @@ export function StatsView({
               className="flex items-center gap-1.5 rounded-lg border border-[#FAD2D2] px-3 py-1.5 font-medium text-[#E03131] hover:bg-[#FFF5F5] dark:border-[#FB7185]/70 dark:bg-[#33131E] dark:text-[#FECDD3] dark:hover:bg-[#471A2A]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Сбросить прогресс ({settings.alphabet === 'ru' ? 'русский' : 'латиница'})
+              {t.stats.resetBtn(alphabetLabel)}
             </button>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-[#E03131] dark:text-[#FDA4AF]">Точно сбросить?</span>
+              <span className="text-[#E03131] dark:text-[#FDA4AF]">{t.stats.confirmReset}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -368,14 +384,14 @@ export function StatsView({
                 }}
                 className="rounded-lg bg-[#E03131] px-2.5 py-1 font-semibold text-white"
               >
-                Да, сбросить
+                {t.stats.confirmResetYes}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
                 className="rounded-lg border border-[#E6E9EF] px-2.5 py-1 dark:border-[#3A4866] dark:text-[#F8FAFC]"
               >
-                Отмена
+                {t.stats.cancel}
               </button>
             </div>
           )}

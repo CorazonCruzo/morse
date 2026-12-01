@@ -38,6 +38,12 @@ import {
 } from '../data/radioMessages';
 import { renderMorseWavBuffer } from '../engine/wav';
 import { getEffectiveHintLevel } from '../components/RhythmStrip';
+import {
+  detectDefaultUiLanguage,
+  getLocalizedSymbolCues,
+  getTranslations,
+  localizeCoachBrief,
+} from '../i18n';
 import { resolveTypedSymbol } from '../utils/keyboard';
 import { resolveIsDark } from '../utils/theme';
 
@@ -501,5 +507,57 @@ describe('Radio Copy Simulator (Эфир) pool filtering and accuracy grading', 
     expect(skippedWord.accuracyPct).toBe(33);
     expect(skippedWord.words[0].actual).toBe('');
     expect(skippedWord.words[1].matched).toBe(true);
+  });
+});
+
+describe('Internationalization (EN / RU / ES) and localized mnemonics', () => {
+  it('auto-detects UI language from browser preferences with English fallback', () => {
+    expect(detectDefaultUiLanguage(['ru-RU', 'en-US'])).toBe('ru');
+    expect(detectDefaultUiLanguage(['es-MX', 'en-US'])).toBe('es');
+    expect(detectDefaultUiLanguage(['en-GB'])).toBe('en');
+    expect(detectDefaultUiLanguage(['fr-FR', 'de-DE'])).toBe('en');
+    expect(detectDefaultUiLanguage(['de-DE', 'es-ES'])).toBe('es');
+  });
+
+  it('provides culturally adapted EN/ES mnemonics without leaking Russian into non-Russian locales', () => {
+    for (const sym of EN_SYMBOLS) {
+      expect(sym.mnemonicEn && sym.mnemonicEn.length > 0).toBe(true);
+      expect(sym.mnemonicEs && sym.mnemonicEs.length > 0).toBe(true);
+
+      // Verify Spanish "O = dash, other vowels = dot" rule mathematically on every letter A-Z
+      const vowels = [...(sym.mnemonicEs ?? '').toLowerCase()].filter((ch) =>
+        'aeiouáéíóú'.includes(ch),
+      );
+      const derivedCode = vowels.map((v) => (v === 'o' || v === 'ó' ? '-' : '.')).join('');
+      expect(derivedCode).toBe(sym.code);
+
+      // Non-Russian locales must never show Cyrillic text on Latin symbols
+      const enCue = getLocalizedSymbolCues(sym, 'en', 'en');
+      const esCue = getLocalizedSymbolCues(sym, 'es', 'en');
+      expect(/[А-Яа-яЁё]/.test(`${enCue.chant} ${enCue.memoryCue ?? ''} ${enCue.subBadge ?? ''}`)).toBe(false);
+      expect(/[А-Яа-яЁё]/.test(`${esCue.chant} ${esCue.memoryCue ?? ''} ${esCue.subBadge ?? ''}`)).toBe(false);
+    }
+
+    // Even when viewing Cyrillic alphabet in EN/ES UI, syllables switch cleanly to universal di/dit/dah
+    const ruD = RU_SYMBOLS.find((s) => s.char === 'Д')!;
+    expect(getLocalizedSymbolCues(ruD, 'ru', 'ru').chant).toBe('доо-ми-ки');
+    expect(getLocalizedSymbolCues(ruD, 'en', 'ru').chant).toBe('dah-di-dit');
+    expect(getLocalizedSymbolCues(ruD, 'es', 'ru').chant).toBe('dah-di-dit');
+
+    // Coach briefs translate cleanly across locales
+    const symMap = Object.fromEntries(EN_SYMBOLS.map((s) => [s.char, s]));
+    const brief = {
+      kind: 'new-symbol' as const,
+      headline: 'Осваиваем знак D',
+      tip: 'Подсказка',
+      focusChar: 'D',
+    };
+    const enBrief = localizeCoachBrief(brief, symMap, 'en', 'en');
+    const esBrief = localizeCoachBrief(brief, symMap, 'es', 'en');
+    expect(/[А-Яа-яЁё]/.test(`${enBrief.headline} ${enBrief.tip}`)).toBe(false);
+    expect(/[А-Яа-яЁё]/.test(`${esBrief.headline} ${esBrief.tip}`)).toBe(false);
+    expect(getTranslations('en').brand).toBe('Morse');
+    expect(getTranslations('es').brand).toBe('Morse');
+    expect(getTranslations('ru').brand).toBe('Морзе');
   });
 });

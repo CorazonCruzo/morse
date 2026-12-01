@@ -1,7 +1,10 @@
 import { Play } from 'lucide-react';
-import type { HintMode, SymbolDef } from '../types/morse';
+import { getLocalizedSymbolCues, getTranslations } from '../i18n';
+import type { AlphabetId, HintMode, SymbolDef, UiLanguage } from '../types/morse';
 
 interface RhythmStripProps {
+  uiLanguage: UiLanguage;
+  alphabet: AlphabetId;
   symbol: SymbolDef;
   confidence: number;
   hintMode: HintMode;
@@ -24,6 +27,8 @@ export function getEffectiveHintLevel(
 }
 
 export function RhythmStrip({
+  uiLanguage,
+  alphabet,
   symbol,
   confidence,
   hintMode,
@@ -32,17 +37,20 @@ export function RhythmStrip({
   onRevealOnce,
   onReplay,
 }: RhythmStripProps) {
+  const t = getTranslations(uiLanguage);
+  const cues = getLocalizedSymbolCues(symbol, uiLanguage, alphabet);
   const level = getEffectiveHintLevel(hintMode, confidence, forceReveal);
 
   if (level === 'none') {
+    const pct = Math.round(confidence * 100);
     return (
       <div className="flex min-h-[60px] flex-wrap items-center justify-center gap-3 rounded-xl border border-dashed border-[#D8DCE3] bg-[#F8F9FA]/80 px-4 py-2.5 text-xs text-[#4B5563] dark:border-[#384764] dark:bg-[#0D1119] dark:text-[#CBD5E1]">
         <span>
           {hintMode === 'hidden'
-            ? 'Подсказки скрыты · ориентируйся на слух'
+            ? t.rhythmStrip.hintsHidden
             : confidence >= 0.8
-              ? `Знак освоен (${Math.round(confidence * 100)}%) · остаётся только звук`
-              : `Без подсказок (${Math.round(confidence * 100)}%) · доводим до автоматизма`}
+              ? t.rhythmStrip.masteredAudioOnly(pct)
+              : t.rhythmStrip.hintFreeZone(pct)}
         </span>
         {onRevealOnce && (
           <button
@@ -50,7 +58,7 @@ export function RhythmStrip({
             onClick={onRevealOnce}
             className="rounded-lg border border-[#D8DCE3] bg-white px-2.5 py-1 font-medium text-[#1E232A] transition hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3E4F70] dark:bg-[#1C2436] dark:text-[#FFFFFF] dark:hover:border-[#60A5FA]"
           >
-            Показать (?)
+            {t.rhythmStrip.showOnce}
           </button>
         )}
       </div>
@@ -68,14 +76,14 @@ export function RhythmStrip({
       }`}
     >
       <span className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1]">
-        {isFade ? 'Контур ритма:' : 'Ритм сигнала:'}
+        {isFade ? t.rhythmStrip.fadeLabel : t.rhythmStrip.fullLabel}
       </span>
 
       <div className="flex flex-wrap items-end justify-center gap-2.5">
         {[...symbol.code].map((el, idx) => {
           const isActive = activeElementIndex === idx;
           const isDash = el === '-';
-          const syllable = symbol.syllables[idx] ?? (isDash ? 'даа' : 'ди');
+          const syllable = cues.syllables[idx] ?? (isDash ? 'dah' : 'dit');
           return (
             <div key={idx} className="flex flex-col items-center gap-1">
               <div
@@ -109,11 +117,11 @@ export function RhythmStrip({
         <button
           type="button"
           onClick={onReplay}
-          title="Повторить звук (Пробел)"
+          title={t.rhythmStrip.replayTitle}
           className="ml-1 flex items-center gap-1.5 rounded-lg border border-[#CFD7E6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E232A] transition hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#42557A] dark:bg-[#1E2942] dark:text-[#F8FAFC] dark:hover:border-[#60A5FA] dark:hover:bg-[#263659]"
         >
           <Play className="h-3 w-3 fill-current" />
-          <span>Повторить</span>
+          <span>{t.rhythmStrip.replay}</span>
         </button>
       )}
     </div>

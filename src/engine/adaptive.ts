@@ -21,8 +21,10 @@ import type {
   SymbolStats,
   ThemeMode,
   TrainingMode,
+  UiLanguage,
   UserSettings,
 } from '../types/morse';
+import { detectDefaultUiLanguage } from '../i18n';
 
 export const STORAGE_KEY = 'morse-keybr-v1';
 export const CONFIDENCE_UNLOCK_THRESHOLD = 0.8;
@@ -119,6 +121,7 @@ export function createInitialProfile(alphabet: AlphabetId): ProgressProfile {
 
 export function createDefaultSettings(): UserSettings {
   return {
+    uiLanguage: detectDefaultUiLanguage(),
     alphabet: 'en',
     includeDigits: false,
     mode: 'listen',
@@ -212,6 +215,11 @@ export function loadAppState(): MorseAppState {
       ...createDefaultSettings(),
       ...(parsed.settings ?? {}),
     };
+    const rawLang = parsed.settings?.uiLanguage as UiLanguage | undefined;
+    if (rawLang !== 'en' && rawLang !== 'ru' && rawLang !== 'es') {
+      mergedSettings.uiLanguage = detectDefaultUiLanguage();
+    }
+
     if (!parsed.defaultAlphabetMigratedToEn) {
       mergedSettings.alphabet = 'en';
     }
@@ -746,6 +754,7 @@ function buildCoachBrief(params: {
           headline: `Путаются ${defA.display} и ${defB.display} — разводим в одном раунде`,
           tip: describeCodeContrast(defA, defB),
           contrastPair: [defA.char, defB.char],
+          focusChar: focusDef.char,
         };
       }
     }
@@ -756,6 +765,7 @@ function buildCoachBrief(params: {
       kind: 'new-symbol',
       headline: `Осваиваем знак ${focusDef.display} (${formatCodePretty(focusDef.code)} · «${focusDef.chant}»)`,
       tip: `Он встроен в группы этого уровня вместе с уже выученными буквами — так ритм укладывается в автоматизм.`,
+      focusChar: focusDef.char,
     };
   }
 
@@ -764,6 +774,8 @@ function buildCoachBrief(params: {
       kind: 'recover',
       headline: `Освежаем знак ${focusDef.display} (${Math.round(conf * 100)}%)`,
       tip: `Он уже был в зелёной зоне, но чуть просел — короткая разминка быстро вернёт его на место.`,
+      focusChar: focusDef.char,
+      confidencePct: Math.round(conf * 100),
     };
   }
 
@@ -773,6 +785,9 @@ function buildCoachBrief(params: {
       kind: 'weak-bigram',
       headline: `Подтягиваем связку «${bg.pair}»`,
       tip: `Этот переход замедлял темп (${bg.emaMs} мс) — он уже добавлен в группы этого раунда.`,
+      focusChar: focusDef.char,
+      bigramPair: bg.pair,
+      bigramMs: bg.emaMs,
     };
   }
 
@@ -782,6 +797,8 @@ function buildCoachBrief(params: {
       kind: 'focus-boost',
       headline: `Фокус на ${focusDef.display} (уверенность ${pct}%)`,
       tip: `Знак ${focusDef.display} есть в каждой группе. До зелёной зоны 80% остался один уверенный рывок.`,
+      focusChar: focusDef.char,
+      confidencePct: pct,
     };
   }
 
@@ -789,6 +806,7 @@ function buildCoachBrief(params: {
     kind: 'steady-flow',
     headline: `Спокойный поток на знакомых знаках`,
     tip: `Укрепляем мышечную память слуха — ритм уже ложится сам.`,
+    focusChar: focusDef.char,
   };
 }
 

@@ -21,12 +21,18 @@ import {
   unlockUpTo,
 } from './engine/adaptive';
 import { morseAudio } from './engine/audio';
+import {
+  detectDefaultUiLanguage,
+  getTranslations,
+  pickLocalizedPraise,
+} from './i18n';
 import type {
   AppTab,
   LessonPlan,
   MorseAppState,
   ProgressProfile,
   TrainingMode,
+  UiLanguage,
   UserSettings,
 } from './types/morse';
 import { useResolvedDark } from './utils/theme';
@@ -37,40 +43,6 @@ function takeConfidenceSnapshot(profile: ProgressProfile): Record<string, number
     snap[ch] = st.confidence;
   }
   return snap;
-}
-
-function pickPraiseMessage(params: {
-  unlockedChar: string | null;
-  newlyMastered: string[];
-  topDeltaChar: string | null;
-  topDeltaVal: number;
-  accuracyRatio: number;
-  roundsCompleted: number;
-}): string {
-  const { unlockedChar, newlyMastered, topDeltaChar, topDeltaVal, accuracyRatio, roundsCompleted } =
-    params;
-
-  if (unlockedChar) {
-    return `Уверенный шаг вперёд — открылся новый знак ${unlockedChar}. Все прежние уже держатся на автопилоте.`;
-  }
-  if (newlyMastered.length > 0) {
-    return `Отлично! Знак ${newlyMastered[0]} перешёл в зелёную зону (≥ 80%) и больше не требует подсказок.`;
-  }
-  if (topDeltaChar && topDeltaVal >= 0.1) {
-    return `Отличный сдвиг по знаку ${topDeltaChar} (+${Math.round(topDeltaVal * 100)}%) — ухо явно схватило его ритм.`;
-  }
-  if (accuracyRatio >= 0.99) {
-    const cleanVariants = [
-      'Чистый эфир — ни единой запинки за весь раунд!',
-      '100% попадание: руки и слух сработали синхронно.',
-      'Безошибочный короткий сет — именно так строится мышечная память.',
-    ];
-    return cleanVariants[roundsCompleted % cleanVariants.length];
-  }
-  if (accuracyRatio >= 0.8) {
-    return 'Хороший темп и спокойная точность — движемся прямо к следующему знаку.';
-  }
-  return 'Непростая связка — следующий короткий раунд уже подстроен, чтобы пройти её мягче.';
 }
 
 export default function App() {
@@ -113,6 +85,12 @@ export default function App() {
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  // Keep <html lang> and page <title> synchronized with active UI language
+  useEffect(() => {
+    document.documentElement.lang = state.settings.uiLanguage;
+    document.title = getTranslations(state.settings.uiLanguage).appTitle;
+  }, [state.settings.uiLanguage]);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -198,8 +176,7 @@ export default function App() {
         }
         setLastRound({
           ...summary,
-          praiseText:
-            'Фраза пройдена! Можете закрепить её ещё раз или нажать «Свой текст ×» для возврата к курсу.',
+          praiseText: getTranslations(s.settings.uiLanguage).customPhraseDone,
         });
         const rebuilt = buildCustomLessonPlan(customPracticeText, s.settings.alphabet);
         if (rebuilt) {
@@ -247,7 +224,7 @@ export default function App() {
           morseAudio.playRewardChime('clean-round', prev.settings.soundEnabled);
         }
 
-        const praiseText = pickPraiseMessage({
+        const praiseText = pickLocalizedPraise(prev.settings.uiLanguage, {
           unlockedChar,
           newlyMastered,
           topDeltaChar,
@@ -506,11 +483,17 @@ export default function App() {
     const normalizedModes = normalizeEnabledModes(
       next.settings.enabledModes ?? (next.settings.mode ? [next.settings.mode] : undefined),
     );
+    const rawLang = next.settings.uiLanguage as UiLanguage | undefined;
+    const resolvedLang: UiLanguage =
+      rawLang === 'en' || rawLang === 'ru' || rawLang === 'es'
+        ? rawLang
+        : detectDefaultUiLanguage();
     const normalizedNext: MorseAppState = {
       ...next,
       multiModeMigrated: true,
       settings: {
         ...next.settings,
+        uiLanguage: resolvedLang,
         enabledModes: normalizedModes,
         mode: normalizedModes[0],
       },
@@ -541,7 +524,7 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
       />
 
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-5">
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">
         {activeTab !== 'studio' && (
           <AlphabetBar
             profile={currentProfile}
@@ -556,6 +539,7 @@ export default function App() {
         {activeTab === 'train' && (
           <>
             <ModeSelector
+              uiLanguage={state.settings.uiLanguage}
               enabledModes={state.settings.enabledModes}
               listenSubMode={state.settings.listenSubMode}
               onToggleMode={handleToggleMode}

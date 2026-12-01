@@ -17,6 +17,7 @@ import {
 } from '../data/alphabets';
 import { computeTokensSchedule, morseAudio } from '../engine/audio';
 import { downloadMorseWav, renderMorseWavBuffer } from '../engine/wav';
+import { getTranslations } from '../i18n';
 import type { MorseTimbre, UserSettings } from '../types/morse';
 
 interface StudioViewProps {
@@ -25,20 +26,6 @@ interface StudioViewProps {
   onStartPractice: (text: string) => void;
 }
 
-const STUDIO_PRESETS: { label: string; text: string }[] = [
-  { label: 'SOS', text: 'SOS' },
-  { label: 'CQ Радио', text: 'CQ DE MORSE K' },
-  { label: 'Худож. (EN)', text: 'STAY CURIOUS 73' },
-  { label: 'Худож. (RU)', text: 'СВЕТИ ВСЕГДА' },
-  { label: 'Эфир', text: 'ТИШИНА В ЭФИРЕ 73' },
-];
-
-const TIMBRE_OPTIONS: { id: MorseTimbre; label: string; hint: string }[] = [
-  { id: 'sine', label: 'Чистый тон', hint: 'Классический радиосигнал' },
-  { id: 'warm', label: 'Тёплый', hint: 'Мягкие гармоники' },
-  { id: 'beacon', label: 'Маяк', hint: 'Кристальный колокольный оттенок' },
-];
-
 type CharToken = Extract<EncodedMorseToken, { kind: 'char' }>;
 
 export function StudioView({
@@ -46,6 +33,14 @@ export function StudioView({
   onUpdateSettings,
   onStartPractice,
 }: StudioViewProps) {
+  const t = getTranslations(settings.uiLanguage);
+
+  const timbreOptions: { id: MorseTimbre; label: string; hint: string }[] = [
+    { id: 'sine', ...t.studio.timbres.sine },
+    { id: 'warm', ...t.studio.timbres.warm },
+    { id: 'beacon', ...t.studio.timbres.beacon },
+  ];
+
   const [text, setText] = useState('STAY CURIOUS 73');
   const [timbre, setTimbre] = useState<MorseTimbre>('sine');
   const [etherNoise, setEtherNoise] = useState(false);
@@ -244,7 +239,7 @@ export function StudioView({
   };
 
   const totalSec = ((schedule.totalDurationMs + 300) / 1000).toFixed(1);
-  const charCount = encoded.tokens.filter((t) => t.kind === 'char').length;
+  const charCount = encoded.tokens.filter((tok) => tok.kind === 'char').length;
 
   // Global Space shortcut to play/stop when not typing inside textarea/inputs
   useEffect(() => {
@@ -278,15 +273,15 @@ export function StudioView({
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-              Студия своего текста и .WAV
+              {t.studio.title}
             </h2>
             <p className="mt-0.5 text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-              Введите фразу на латинице или кириллице — слушайте в реальном времени, скачивайте чистый `.wav` для музыки, видео или арт-проектов и отрабатывайте свой текст в тренажёре.
+              {t.studio.subtitle}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {STUDIO_PRESETS.map((preset) => (
+            {t.studio.presets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
@@ -308,13 +303,13 @@ export function StudioView({
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Например: STAY CURIOUS 73 или СВЕТИ ВСЕГДА..."
+          placeholder={t.studio.placeholder}
           className="w-full rounded-xl border border-[#D4DCF5] bg-[#FAFBFC] px-3.5 py-2.5 font-mono text-sm text-[#1E232A] outline-none transition focus:border-[#3B5BDB] focus:bg-white focus:ring-2 focus:ring-[#3B5BDB]/15 dark:border-[#3B4B6B] dark:bg-[#0D1119] dark:text-[#FFFFFF] dark:placeholder-[#94A3B8] dark:focus:border-[#60A5FA]"
         />
 
         {encoded.unsupportedChars.length > 0 && (
           <div className="mt-2 text-[11px] text-[#B45309] dark:text-[#FDE68A]">
-            Пропущены символы без стандартного кода Морзе:{' '}
+            {t.studio.unsupportedChars}{' '}
             <span className="font-mono">{encoded.unsupportedChars.join(' ')}</span>
           </div>
         )}
@@ -329,9 +324,9 @@ export function StudioView({
                 className="flex items-center gap-1.5 rounded-xl bg-[#E03131] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#C92A2A] dark:bg-[#E11D48] dark:hover:bg-[#BE123C]"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
-                <span>Стоп</span>
+                <span>{t.studio.stopBtn}</span>
                 <span className="ml-0.5 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
-                  Пробел
+                  {t.keySpace}
                 </span>
               </button>
             ) : (
@@ -342,9 +337,9 @@ export function StudioView({
                 className="flex items-center gap-1.5 rounded-xl bg-[#3B5BDB] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#324EC2] disabled:opacity-40 dark:bg-[#4F75FF] dark:hover:bg-[#6688FF]"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                <span>Слушать</span>
+                <span>{t.studio.playBtn}</span>
                 <span className="ml-0.5 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
-                  Пробел
+                  {t.keySpace}
                 </span>
               </button>
             )}
@@ -352,7 +347,7 @@ export function StudioView({
             <button
               type="button"
               onClick={() => setLoop((v) => !v)}
-              title="Повторять фразу по кругу"
+              title={t.studio.loopTitle}
               className={`flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-medium transition-colors duration-75 ${
                 loop
                   ? 'border-[#3B5BDB] bg-[#EEF2FF] text-[#3B5BDB] dark:border-[#60A5FA] dark:bg-[#1B2E54] dark:text-[#DBEAFE]'
@@ -360,11 +355,11 @@ export function StudioView({
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
-              Повтор
+              {t.studio.loopBtn}
             </button>
 
             <span className="ml-1 font-mono text-[11px] text-[#5A6270] dark:text-[#CBD5E1]">
-              {charCount} зн. · ~{totalSec} сек
+              {t.studio.charsCount(charCount)} · ~{totalSec} {t.unitSec}
             </span>
           </div>
 
@@ -372,9 +367,9 @@ export function StudioView({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 flex items-center gap-1 text-[11px] font-medium text-[#5A6270] dark:text-[#CBD5E1]">
               <Volume2 className="h-3.5 w-3.5" />
-              Тембр:
+              {t.studio.timbreLabel}
             </span>
-            {TIMBRE_OPTIONS.map((opt) => (
+            {timbreOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
@@ -396,7 +391,7 @@ export function StudioView({
         <div className="mt-3 grid gap-3 rounded-xl border border-[#E4E8F0] bg-[#FAFBFC] px-3.5 py-3 text-xs sm:grid-cols-3 dark:border-[#2E3B54] dark:bg-[#0D1119]">
           <label className="block">
             <div className="mb-1 flex justify-between font-medium text-[#4B5563] dark:text-[#E2E8F0]">
-              <span>Скорость</span>
+              <span>{t.studio.speedLabel}</span>
               <span className="font-mono text-[#3B5BDB] dark:text-[#93C5FD]">
                 {settings.wpm} WPM
               </span>
@@ -414,9 +409,9 @@ export function StudioView({
 
           <label className="block">
             <div className="mb-1 flex justify-between font-medium text-[#4B5563] dark:text-[#E2E8F0]">
-              <span>Высота тона</span>
+              <span>{t.studio.pitchLabel}</span>
               <span className="font-mono text-[#3B5BDB] dark:text-[#93C5FD]">
-                {settings.toneHz} Гц
+                {settings.toneHz} {t.unitHz}
               </span>
             </div>
             <input
@@ -439,7 +434,7 @@ export function StudioView({
                 className="accent-[#4F75FF]"
               />
               <Sparkles className="h-3.5 w-3.5 text-[#3B5BDB] dark:text-[#93C5FD]" />
-              <span>Шум эфира в .WAV</span>
+              <span>{t.studio.etherNoiseWav}</span>
             </label>
           </div>
         </div>
@@ -448,7 +443,7 @@ export function StudioView({
         <div className="mt-4 rounded-xl border border-[#E4E8F0] bg-[#F8F9FA] p-4 dark:border-[#2E3B54] dark:bg-[#0D1119]">
           {wordGroups.length === 0 ? (
             <div className="py-4 text-center text-xs text-[#6B7280] dark:text-[#CBD5E1]">
-              Введите текст выше, чтобы увидеть и услышать ритм точек и тире.
+              {t.studio.emptySheet}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
@@ -466,7 +461,7 @@ export function StudioView({
                         key={tok.index}
                         type="button"
                         onClick={() => handlePreviewChar(tok)}
-                        title={`Послушать ${tok.normalized}`}
+                        title={t.studio.listenCharTitle(tok.normalized)}
                         className={`flex min-w-[46px] flex-col items-center rounded-lg border px-2 py-1.5 transition-colors duration-75 ${
                           isCharActive
                             ? 'border-[#3B5BDB] bg-[#EEF2FF] ring-2 ring-[#3B5BDB]/25 dark:border-[#60A5FA] dark:bg-[#1C2E54] dark:ring-[#60A5FA]/40'
@@ -527,12 +522,12 @@ export function StudioView({
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-[#2B8A3E] dark:text-[#4ADE80]" />
-                  <span>Скопировано</span>
+                  <span>{t.studio.copiedBtn}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  <span>Копировать · −</span>
+                  <span>{t.studio.copyCodeBtn}</span>
                 </>
               )}
             </button>
@@ -544,7 +539,7 @@ export function StudioView({
               className="flex items-center gap-1.5 rounded-xl border border-[#CFD9F7] bg-[#EEF2FF] px-3.5 py-2 text-xs font-semibold text-[#3B5BDB] transition hover:bg-[#E0E7FF] disabled:opacity-40 dark:border-[#4B68A1] dark:bg-[#1C2D52] dark:text-[#DBEAFE] dark:hover:bg-[#253B6B]"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Скачать .WAV</span>
+              <span>{t.studio.downloadWavBtn}</span>
             </button>
 
             <button
@@ -554,7 +549,7 @@ export function StudioView({
               className="flex items-center gap-1.5 rounded-xl bg-[#2B8A3E] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#237032] disabled:opacity-40 dark:bg-[#16A34A] dark:hover:bg-[#22C55E]"
             >
               <Radio className="h-3.5 w-3.5" />
-              <span>Тренироваться на этом тексте</span>
+              <span>{t.studio.trainPhraseBtn}</span>
             </button>
           </div>
         </div>

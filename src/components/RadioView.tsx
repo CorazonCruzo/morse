@@ -22,6 +22,7 @@ import {
 } from '../data/radioMessages';
 import { getActiveSymbols } from '../engine/adaptive';
 import { computeTokensSchedule, morseAudio } from '../engine/audio';
+import { getTranslations } from '../i18n';
 import type { ProgressProfile, UserSettings } from '../types/morse';
 import { resolveTypedSymbol } from '../utils/keyboard';
 
@@ -37,13 +38,6 @@ interface CopyPadState {
   cells: string[];
   cursor: number;
 }
-
-const FORMAT_OPTIONS: { id: RadioMessageFormat; label: string; hint: string }[] = [
-  { id: 'auto', label: 'Авто', hint: 'Длина растёт вместе с открытыми буквами' },
-  { id: 'word', label: 'Слова', hint: 'По 1 осмысленному слову' },
-  { id: 'phrase', label: 'Фразы', hint: 'Короткие фразы из 2–3 слов' },
-  { id: 'message', label: 'Радиограммы', hint: 'Сообщения из 4–6 слов' },
-];
 
 const SESSION_OPTIONS: { id: SessionTarget; label: string }[] = [
   { id: 3, label: '3' },
@@ -68,6 +62,15 @@ export function RadioView({
   settings,
   onUpdateSettings,
 }: RadioViewProps) {
+  const t = getTranslations(settings.uiLanguage);
+
+  const formatOptions: { id: RadioMessageFormat; label: string; hint: string }[] = [
+    { id: 'auto', ...t.radio.formatOptions.auto },
+    { id: 'word', ...t.radio.formatOptions.word },
+    { id: 'phrase', ...t.radio.formatOptions.phrase },
+    { id: 'message', ...t.radio.formatOptions.message },
+  ];
+
   const activeSymbols = useMemo(
     () => getActiveSymbols(profile, settings.alphabet, settings.includeDigits),
     [profile, settings.alphabet, settings.includeDigits],
@@ -438,7 +441,6 @@ export function RadioView({
 
       if (result) return;
 
-      // Navigation & editing inside skeleton cells
       if (e.code === 'Backspace') {
         e.preventDefault();
         setCopyPad((prev) => {
@@ -573,27 +575,25 @@ export function RadioView({
             <div className="flex items-center gap-2">
               <Headphones className="h-5 w-5 text-[#3B5BDB] dark:text-[#60A5FA]" />
               <h2 className="text-base font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
-                Эфир — симулятор приёма сообщений
+                {t.radio.title}
               </h2>
             </div>
             <p className="mt-1 text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-              Осмысленные слова и фразы звучат целиком только из открытых букв. Печатай прямо в ячейки — без учёта скорости и без влияния на статистику курса.
+              {t.radio.subtitle}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#CFD9F7] bg-[#F2F5FF] px-3 py-1.5 text-xs font-medium text-[#3B5BDB] dark:border-[#3E5582] dark:bg-[#192642] dark:text-[#DBEAFE]">
-            Из {activeSymbols.length} открытых букв: <strong>{pool.words.length}</strong> слов
+            {t.radio.inventoryWords(activeSymbols.length, pool.words.length)}
             {phrasesAndMessagesCount > 0 && (
-              <>
-                {' '}· <strong>{phrasesAndMessagesCount}</strong> фраз
-              </>
+              <> · {t.radio.inventoryPhrases(phrasesAndMessagesCount)}</>
             )}
           </div>
         </div>
 
         {activeSymbols.length < 3 && (
           <div className="mb-4 rounded-xl border border-[#FDE3BE] bg-[#FFF9ED] px-3.5 py-2.5 text-xs text-[#B45309] dark:border-[#F59E0B]/60 dark:bg-[#2D1F0A] dark:text-[#FDE68A]">
-            Сейчас открыто только 2 буквы — полноценные слова (например, `EAT`, `TEA`) появятся сразу после открытия 3-й буквы, а фразы вроде `MEET ME AT NINE` — с ростом алфавита. Можно уже попробовать короткие сигналы или открыть нужные буквы кликом по шкале выше.
+            {t.radio.twoLettersTip}
           </div>
         )}
 
@@ -601,10 +601,10 @@ export function RadioView({
         <div className="grid gap-3 rounded-xl border border-[#E4E8F0] bg-[#FAFBFC] p-3.5 text-xs lg:grid-cols-12 dark:border-[#2E3B54] dark:bg-[#0D1119]">
           <div className="lg:col-span-6">
             <div className="mb-1.5 font-medium text-[#4B5563] dark:text-[#CBD5E1]">
-              Тип сообщений
+              {t.radio.messageType}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {FORMAT_OPTIONS.map((opt) => {
+              {formatOptions.map((opt) => {
                 const unavailable =
                   (opt.id === 'phrase' && pool.phrases.length === 0) ||
                   (opt.id === 'message' && pool.messages.length === 0);
@@ -613,11 +613,7 @@ export function RadioView({
                     key={opt.id}
                     type="button"
                     disabled={unavailable}
-                    title={
-                      unavailable
-                        ? 'Откроется, когда будет доступно больше букв'
-                        : opt.hint
-                    }
+                    title={unavailable ? t.radio.unavailableFormat : opt.hint}
                     onClick={(e) => {
                       e.currentTarget.blur();
                       setFormat(opt.id);
@@ -637,7 +633,7 @@ export function RadioView({
 
           <div className="lg:col-span-3">
             <div className="mb-1.5 font-medium text-[#4B5563] dark:text-[#CBD5E1]">
-              Сообщений в сеансе
+              {t.radio.messagesPerSession}
             </div>
             <div className="flex gap-1">
               {SESSION_OPTIONS.map((opt) => (
@@ -675,7 +671,7 @@ export function RadioView({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Шум эфира</span>
+              <span>{t.radio.etherNoise}</span>
             </button>
           </div>
         </div>
@@ -684,7 +680,7 @@ export function RadioView({
         <div className="mt-3 grid gap-3 rounded-xl border border-[#E4E8F0] bg-[#FAFBFC] px-3.5 py-2.5 text-xs sm:grid-cols-2 dark:border-[#2E3B54] dark:bg-[#0D1119]">
           <label className="block">
             <div className="mb-1 flex justify-between font-medium text-[#4B5563] dark:text-[#E2E8F0]">
-              <span>Скорость знака</span>
+              <span>{t.radio.charSpeed}</span>
               <span className="font-mono text-[#3B5BDB] dark:text-[#93C5FD]">
                 {settings.wpm} WPM
               </span>
@@ -703,9 +699,9 @@ export function RadioView({
 
           <label className="block">
             <div className="mb-1 flex justify-between font-medium text-[#4B5563] dark:text-[#E2E8F0]">
-              <span>Пауза между буквами (Фарнсворт)</span>
+              <span>{t.radio.farnsworthPause}</span>
               <span className="font-mono text-[#3B5BDB] dark:text-[#93C5FD]">
-                +{settings.farnsworthPauseMs} мс
+                +{settings.farnsworthPauseMs} {t.unitMs}
               </span>
             </div>
             <input
@@ -728,13 +724,7 @@ export function RadioView({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B2F2BB] bg-[#EBFBEE] px-4 py-3 text-xs dark:border-[#22C55E]/70 dark:bg-[#0D2B1E] dark:text-[#ECFDF5]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[#2B8A3E] dark:text-[#4ADE80]" />
-              <span>
-                Сеанс из <strong>{sessionTarget}</strong> сообщений завершён! Точно принято:{' '}
-                <strong>
-                  {sessionExact} из {sessionTarget}
-                </strong>
-                {avgSessionAcc !== null ? ` · средняя точность ${avgSessionAcc}%` : ''}.
-              </span>
+              <span>{t.radio.sessionDoneBanner(sessionTarget, sessionExact, avgSessionAcc)}</span>
             </div>
             <button
               type="button"
@@ -744,7 +734,7 @@ export function RadioView({
               }}
               className="rounded-lg bg-[#2B8A3E] px-3 py-1.5 font-semibold text-white hover:bg-[#237032] dark:bg-[#16A34A] dark:hover:bg-[#22C55E]"
             >
-              Новый сеанс
+              {t.radio.newSession}
             </button>
           </div>
         )}
@@ -763,13 +753,16 @@ export function RadioView({
                   }`}
                 />
                 {sessionTarget !== null
-                  ? `Сообщение ${Math.min(sessionTarget, sessionCompleted + (result ? 0 : 1))} / ${sessionTarget}`
-                  : `Сообщение #${sessionCompleted + (result ? 0 : 1)}`}
+                  ? t.radio.messageOf(
+                      Math.min(sessionTarget, sessionCompleted + (result ? 0 : 1)),
+                      sessionTarget,
+                    )
+                  : t.radio.messageNum(sessionCompleted + (result ? 0 : 1))}
               </span>
               {sessionCompleted > 0 && (
                 <span className="tabular-nums">
-                  Точно: <strong className="dark:text-white">{sessionExact}</strong> · Средняя точность:{' '}
-                  <strong className="dark:text-white">{avgSessionAcc}%</strong>
+                  {t.radio.exactCount} <strong className="dark:text-white">{sessionExact}</strong> ·{' '}
+                  {t.radio.avgAccuracy} <strong className="dark:text-white">{avgSessionAcc}%</strong>
                 </span>
               )}
             </div>
@@ -781,10 +774,10 @@ export function RadioView({
                   e.currentTarget.blur();
                   handleSlowDownAndReplay();
                 }}
-                title="Уменьшить скорость на 2 WPM, увеличить паузу и переслушать"
+                title={t.radio.slowerTitle}
                 className="rounded-lg border border-[#DCE1EA] bg-white px-2.5 py-1 font-medium text-[#4B5563] hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA]"
               >
-                Медленнее (−2 WPM)
+                {t.radio.slowerBtn}
               </button>
               <button
                 type="button"
@@ -795,7 +788,7 @@ export function RadioView({
                 className="flex items-center gap-1 rounded-lg border border-[#DCE1EA] bg-white px-2.5 py-1 font-medium text-[#4B5563] hover:border-[#3B5BDB] hover:text-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Другое
+                {t.radio.anotherBtn}
               </button>
             </div>
           </div>
@@ -813,9 +806,9 @@ export function RadioView({
                   className="flex items-center gap-2 rounded-xl bg-[#E03131] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#C92A2A] dark:bg-[#E11D48] dark:hover:bg-[#BE123C]"
                 >
                   <Square className="h-4 w-4 fill-current" />
-                  <span>Стоп</span>
+                  <span>{t.radio.stopBtn}</span>
                   <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px]">
-                    Пробел
+                    {t.keySpace}
                   </span>
                 </button>
               ) : (
@@ -828,21 +821,15 @@ export function RadioView({
                   className="flex items-center gap-2 rounded-xl bg-[#3B5BDB] px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#2F4AC4] dark:bg-[#4F75FF] dark:hover:bg-[#6688FF] dark:shadow-[0_0_20px_rgba(79,117,255,0.35)]"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  <span>Слушать сообщение</span>
+                  <span>{t.radio.playBtn}</span>
                   <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px]">
-                    Пробел
+                    {t.keySpace}
                   </span>
                 </button>
               )}
 
               <span className="font-mono text-xs text-[#5A6270] dark:text-[#CBD5E1]">
-                {expectedWords.length}{' '}
-                {expectedWords.length === 1
-                  ? 'слово'
-                  : expectedWords.length <= 4
-                    ? 'слова'
-                    : 'слов'}{' '}
-                · ~{totalSec} сек
+                {t.radio.wordCount(expectedWords.length)} · ~{totalSec} {t.unitSec}
               </span>
             </div>
 
@@ -865,7 +852,7 @@ export function RadioView({
             {/* Interactive direct-typing crossword skeleton (always on — Space is 100% playback!) */}
             <div
               className="mt-2 flex flex-wrap items-center justify-center gap-3"
-              aria-label="Ячейки для ввода сообщения"
+              aria-label={t.radio.cellsAriaLabel}
             >
               {expectedWords.map((w, wi) => {
                 const isSoundingWord = isPlaying && activeWordIdx === wi;
@@ -920,7 +907,7 @@ export function RadioView({
                               setCopyPad((prev) => ({ ...prev, cursor: flatIdx }));
                             }
                           }}
-                          aria-label={`Слово ${wi + 1}, буква ${ci + 1}`}
+                          aria-label={t.radio.cellAriaLabel(wi + 1, ci + 1)}
                           className={`flex h-11 w-9 select-none items-center justify-center rounded-xl border-2 font-mono text-lg font-bold uppercase transition-all duration-75 sm:h-12 sm:w-10 sm:text-xl ${cellStyle}`}
                         >
                           {value !== '' ? (
@@ -952,7 +939,7 @@ export function RadioView({
                   }}
                   className="flex items-center justify-center gap-1.5 rounded-xl bg-[#2B8A3E] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#237032] disabled:opacity-40 dark:bg-[#16A34A] dark:hover:bg-[#22C55E]"
                 >
-                  <span>Проверить</span>
+                  <span>{t.radio.checkBtn}</span>
                   <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
                     Enter
                   </span>
@@ -965,11 +952,11 @@ export function RadioView({
                       e.currentTarget.blur();
                       setCopyPad(createEmptyPad(currentMessage.text));
                     }}
-                    title="Очистить все ячейки"
+                    title={t.radio.clearTitle}
                     className="flex items-center gap-1.5 rounded-xl border border-[#DCE1EA] bg-white px-3.5 py-2.5 text-xs font-medium text-[#4B5563] transition hover:border-[#E03131] hover:text-[#E03131] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#FB7185] dark:hover:text-[#FDA4AF]"
                   >
                     <Delete className="h-3.5 w-3.5" />
-                    <span>Очистить</span>
+                    <span>{t.radio.clearBtn}</span>
                   </button>
                 )}
 
@@ -981,7 +968,7 @@ export function RadioView({
                   }}
                   className="rounded-xl border border-[#DCE1EA] bg-white px-3.5 py-2.5 text-xs font-medium text-[#4B5563] transition hover:border-[#3B5BDB] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#E2E8F0] dark:hover:border-[#60A5FA]"
                 >
-                  Ответ
+                  {t.radio.revealBtn}
                 </button>
               </>
             ) : (
@@ -993,7 +980,7 @@ export function RadioView({
                 }}
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-[#3B5BDB] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2F4AC4] dark:bg-[#4F75FF] dark:hover:bg-[#6688FF]"
               >
-                <span>{sessionDone ? 'Новый сеанс' : 'Дальше'}</span>
+                <span>{sessionDone ? t.radio.newSession : t.radio.nextBtn}</span>
                 <ArrowRight className="h-4 w-4" />
                 <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
                   Enter
@@ -1003,14 +990,14 @@ export function RadioView({
           </div>
 
           <div className="mx-auto mt-3 max-w-2xl text-center text-[11px] leading-relaxed text-[#5A6270] dark:text-[#CBD5E1]">
-            <kbd>Пробел</kbd> слушать / стоп · <kbd>Backspace</kbd> стереть ·{' '}
-            <kbd>?</kbd> или <kbd>→</kbd> пропустить букву
+            <kbd>{t.keySpace}</kbd> {t.radio.shortcutPlay} · <kbd>Backspace</kbd>{' '}
+            {t.radio.shortcutErase} · <kbd>?</kbd> / <kbd>→</kbd> {t.radio.shortcutSkip}
             {expectedWords.length > 1 ? (
               <>
-                {' '}· <kbd>Tab</kbd> следующее слово
+                {' '}· <kbd>Tab</kbd> {t.radio.shortcutNextWord}
               </>
             ) : null}{' '}
-            · <kbd>Enter</kbd> проверить и дальше · раскладка любая
+            · <kbd>Enter</kbd> {t.radio.shortcutEnter} · {t.radio.shortcutAnyLayout}
           </div>
 
           {/* Post-check diff & interactive word dissection */}
@@ -1025,10 +1012,14 @@ export function RadioView({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="font-semibold text-[#1E232A] dark:text-[#FFFFFF]">
                   {result.isExact
-                    ? 'Чистый приём — 100%!'
+                    ? t.radio.resultClean
                     : wasRevealed
-                      ? 'Расшифровка передачи (нажми на любое слово, чтобы переслушать):'
-                      : `Точность приёма: ${result.accuracyPct}% (совпало ${result.wordsMatched} из ${result.totalWords})`}
+                      ? t.radio.resultRevealed
+                      : t.radio.resultAccuracy(
+                          result.accuracyPct,
+                          result.wordsMatched,
+                          result.totalWords,
+                        )}
                 </div>
               </div>
 
@@ -1045,7 +1036,7 @@ export function RadioView({
                         e.currentTarget.blur();
                         playSingleWord(w.expected, wi);
                       }}
-                      title={`Послушать слово «${w.expected}»`}
+                      title={t.radio.playWordTitle(w.expected)}
                       className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
                         isPreviewing
                           ? 'border-[#3B5BDB] bg-[#EEF2FF] ring-2 ring-[#3B5BDB]/25 dark:border-[#60A5FA] dark:bg-[#1C2E54]'
@@ -1074,14 +1065,14 @@ export function RadioView({
 
                       {!w.matched && w.actual && (
                         <div className="mt-0.5 font-mono text-[10px] text-[#6B7280] dark:text-[#CBD5E1]">
-                          введено: {w.actual}
+                          {t.radio.typedLabel} {w.actual}
                         </div>
                       )}
 
                       <div className="mt-1 font-mono text-[10px] text-[#5A6270] dark:text-[#94A3B8]">
                         {wordEncoded.tokens
-                          .filter((t): t is Extract<typeof t, { kind: 'char' }> => t.kind === 'char')
-                          .map((t) => formatCodePretty(t.code))
+                          .filter((tok): tok is Extract<typeof tok, { kind: 'char' }> => tok.kind === 'char')
+                          .map((tok) => formatCodePretty(tok.code))
                           .join('  ')}
                       </div>
                     </button>

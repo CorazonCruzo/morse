@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BarChart2,
   BookOpen,
+  Globe,
   Headphones,
   Monitor,
   Moon,
@@ -12,8 +13,15 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { AlphabetId, AppTab, HintMode, ThemeMode, UserSettings } from '../types/morse';
 import { getDotDurationMs } from '../engine/keyer';
+import { getTranslations, UI_LANGUAGE_OPTIONS } from '../i18n';
+import type {
+  AlphabetId,
+  AppTab,
+  HintMode,
+  ThemeMode,
+  UserSettings,
+} from '../types/morse';
 
 interface HeaderBarProps {
   settings: UserSettings;
@@ -31,28 +39,32 @@ export function HeaderBar({
   onUpdateSettings,
 }: HeaderBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const [popoverAlign, setPopoverAlign] = useState<'left' | 'right'>('right');
   const popoverRef = useRef<HTMLDivElement>(null);
 
+  const t = getTranslations(settings.uiLanguage);
+
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!settingsOpen && !langOpen) return;
 
     function updateAlignment() {
       const rect = popoverRef.current?.getBoundingClientRect();
       if (!rect) return;
-      // w-80 = 320px; align to left edge when controls wrapped near the left side
       setPopoverAlign(rect.right < 336 ? 'left' : 'right');
     }
 
     function handleOutsideClick(e: MouseEvent) {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setSettingsOpen(false);
+        setLangOpen(false);
       }
     }
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setSettingsOpen(false);
+        setLangOpen(false);
       }
     }
 
@@ -65,28 +77,28 @@ export function HeaderBar({
       document.removeEventListener('mousedown', handleOutsideClick);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [settingsOpen]);
+  }, [settingsOpen, langOpen]);
 
   const dotMs = getDotDurationMs(settings.wpm);
 
   const tabs: { id: AppTab; label: string; icon: typeof Radio }[] = [
-    { id: 'train', label: 'Тренировка', icon: Radio },
-    { id: 'radio', label: 'Эфир', icon: Headphones },
-    { id: 'studio', label: 'Свой текст', icon: Music },
-    { id: 'reference', label: 'Справочник', icon: BookOpen },
-    { id: 'stats', label: 'Статистика', icon: BarChart2 },
+    { id: 'train', label: t.header.tabs.train, icon: Radio },
+    { id: 'radio', label: t.header.tabs.radio, icon: Headphones },
+    { id: 'studio', label: t.header.tabs.studio, icon: Music },
+    { id: 'reference', label: t.header.tabs.reference, icon: BookOpen },
+    { id: 'stats', label: t.header.tabs.stats, icon: BarChart2 },
   ];
 
   const hintOptions: { id: HintMode; label: string }[] = [
-    { id: 'adaptive', label: 'Адаптивно' },
-    { id: 'always', label: 'Всегда' },
-    { id: 'hidden', label: 'Скрыть' },
+    { id: 'adaptive', label: t.header.hintAdaptive },
+    { id: 'always', label: t.header.hintAlways },
+    { id: 'hidden', label: t.header.hintHidden },
   ];
 
   const themeOptions: { id: ThemeMode; label: string }[] = [
-    { id: 'system', label: 'Система' },
-    { id: 'dark', label: 'Тёмная' },
-    { id: 'light', label: 'Светлая' },
+    { id: 'system', label: t.header.themeSystem },
+    { id: 'dark', label: t.header.themeDark },
+    { id: 'light', label: t.header.themeLight },
   ];
 
   function cycleThemeMode() {
@@ -95,16 +107,13 @@ export function HeaderBar({
     onUpdateSettings({ themeMode: next });
   }
 
-  const themeTitle =
-    settings.themeMode === 'system'
-      ? `Тема: как в системе (${isDark ? 'тёмная' : 'светлая'})`
-      : settings.themeMode === 'dark'
-        ? 'Тема: тёмная'
-        : 'Тема: светлая';
+  const themeTitle = t.header.themeTitle(settings.themeMode, isDark);
+  const currentLangShort =
+    UI_LANGUAGE_OPTIONS.find((l) => l.id === settings.uiLanguage)?.short ?? 'EN';
 
   return (
     <header className="relative z-50 border-b border-[#E6E9EF] bg-white/95 backdrop-blur dark:border-[#2C374E] dark:bg-[#111623]/95">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
         {/* Brand + Alphabet switch */}
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -117,7 +126,7 @@ export function HeaderBar({
               <span className="inline-block h-1.5 w-4 rounded-full bg-current" />
             </span>
             <span className="text-base font-semibold tracking-tight text-[#1E232A] dark:text-[#FFFFFF]">
-              Морзе
+              {t.brand}
             </span>
           </button>
 
@@ -129,13 +138,13 @@ export function HeaderBar({
                   key={alpha}
                   type="button"
                   onClick={() => onUpdateSettings({ alphabet: alpha })}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  className={`rounded-md px-2 py-1 font-medium transition ${
                     active
                       ? 'bg-white text-[#1E232A] shadow-sm dark:bg-[#27344E] dark:text-[#FFFFFF] dark:ring-1 dark:ring-[#4A5E87]'
                       : 'text-[#6B7280] hover:text-[#1E232A] dark:text-[#CBD5E1] dark:hover:text-[#FFFFFF]'
                   }`}
                 >
-                  {alpha === 'en' ? 'Латиница' : 'Русский'}
+                  {alpha === 'en' ? t.header.alphabetEn : t.header.alphabetRu}
                 </button>
               );
             })}
@@ -144,18 +153,18 @@ export function HeaderBar({
           <button
             type="button"
             onClick={() => onUpdateSettings({ includeDigits: !settings.includeDigits })}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+            className={`rounded-lg border px-2 py-1 text-xs font-medium transition ${
               settings.includeDigits
                 ? 'border-[#3B5BDB] bg-[#EEF2FF] text-[#3B5BDB] dark:border-[#60A5FA] dark:bg-[#1B2E54] dark:text-[#BFDBFE]'
                 : 'border-[#E6E9EF] bg-white text-[#6B7280] hover:border-[#CBD5E1] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#CBD5E1] dark:hover:border-[#60A5FA] dark:hover:text-[#FFFFFF]'
             }`}
           >
-            + Цифры 0–9
+            {t.header.includeDigits}
           </button>
         </div>
 
         {/* Navigation tabs */}
-        <nav className="flex items-center gap-1 rounded-lg bg-[#F3F5F8] p-1 text-xs dark:border dark:border-[#2E3A52] dark:bg-[#0B0F17]">
+        <nav className="flex items-center gap-0.5 rounded-lg bg-[#F3F5F8] p-1 text-xs dark:border dark:border-[#2E3A52] dark:bg-[#0B0F17]">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -181,8 +190,25 @@ export function HeaderBar({
         <div className="relative flex items-center gap-1.5" ref={popoverRef}>
           <button
             type="button"
+            onClick={() => {
+              setSettingsOpen(false);
+              setLangOpen((prev) => !prev);
+            }}
+            title={t.header.languageLabel}
+            className={`flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition ${
+              langOpen
+                ? 'border-[#3B5BDB] bg-[#EEF2FF] text-[#3B5BDB] dark:border-[#60A5FA] dark:bg-[#1B2E54] dark:text-[#BFDBFE]'
+                : 'border-[#E6E9EF] bg-white text-[#4B5563] hover:border-[#CBD5E1] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#F1F5F9] dark:hover:border-[#60A5FA]'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>{currentLangShort}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-            title={settings.soundEnabled ? 'Выключить звук' : 'Включить звук'}
+            title={settings.soundEnabled ? t.header.muteSound : t.header.unmuteSound}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6E9EF] bg-white text-[#4B5563] transition hover:border-[#CBD5E1] hover:text-[#1E232A] dark:border-[#3A4866] dark:bg-[#1C2436] dark:text-[#F1F5F9] dark:hover:border-[#60A5FA]"
           >
             {settings.soundEnabled ? (
@@ -209,7 +235,10 @@ export function HeaderBar({
 
           <button
             type="button"
-            onClick={() => setSettingsOpen((prev) => !prev)}
+            onClick={() => {
+              setLangOpen(false);
+              setSettingsOpen((prev) => !prev);
+            }}
             className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
               settingsOpen
                 ? 'border-[#3B5BDB] bg-[#EEF2FF] text-[#3B5BDB] dark:border-[#60A5FA] dark:bg-[#1B2E54] dark:text-[#BFDBFE]'
@@ -220,6 +249,33 @@ export function HeaderBar({
             <span className="tabular-nums">{settings.wpm} WPM</span>
           </button>
 
+          {langOpen && (
+            <div
+              className={`absolute top-10 z-50 w-40 rounded-xl border border-[#E6E9EF] bg-white p-1.5 shadow-xl dark:border-[#3A4866] dark:bg-[#1B2335] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)] ${
+                popoverAlign === 'left' ? 'left-0' : 'right-0'
+              }`}
+            >
+              {UI_LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onUpdateSettings({ uiLanguage: opt.id });
+                    setLangOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    settings.uiLanguage === opt.id
+                      ? 'bg-[#EEF2FF] text-[#3B5BDB] dark:bg-[#243861] dark:text-[#DBEAFE]'
+                      : 'text-[#4B5563] hover:bg-[#F3F5F8] dark:text-[#E2E8F0] dark:hover:bg-[#232F47]'
+                  }`}
+                >
+                  <span>{opt.native}</span>
+                  <span className="font-mono text-[10px] opacity-75">{opt.short}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {settingsOpen && (
             <div
               className={`absolute top-10 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E6E9EF] bg-white p-4 shadow-xl dark:border-[#3A4866] dark:bg-[#1B2335] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)] ${
@@ -228,16 +284,40 @@ export function HeaderBar({
             >
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#CBD5E1]">
-                  Параметры курса
+                  {t.header.settingsTitle}
                 </h3>
                 <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#CBD5E1]">
-                  1 точка = {dotMs} мс
+                  {t.header.oneDotMs(dotMs)}
                 </span>
               </div>
 
               <div className="space-y-3.5 text-xs">
                 <div>
-                  <div className="mb-1.5 font-medium dark:text-[#F8FAFC]">Оформление</div>
+                  <div className="mb-1.5 font-medium dark:text-[#F8FAFC]">
+                    {t.header.languageLabel}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#F3F5F8] p-1 dark:border dark:border-[#2E3A52] dark:bg-[#0D1119]">
+                    {UI_LANGUAGE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ uiLanguage: opt.id })}
+                        className={`rounded-md py-1 text-center font-medium transition ${
+                          settings.uiLanguage === opt.id
+                            ? 'bg-white text-[#1E232A] shadow-sm dark:bg-[#27344E] dark:text-[#FFFFFF]'
+                            : 'text-[#6B7280] dark:text-[#CBD5E1]'
+                        }`}
+                      >
+                        {opt.native}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 font-medium dark:text-[#F8FAFC]">
+                    {t.header.appearance}
+                  </div>
                   <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#F3F5F8] p-1 dark:border dark:border-[#2E3A52] dark:bg-[#0D1119]">
                     {themeOptions.map((opt) => (
                       <button
@@ -258,7 +338,7 @@ export function HeaderBar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between font-medium dark:text-[#F8FAFC]">
-                    <span>Скорость знака (Кох)</span>
+                    <span>{t.header.charSpeedKoch}</span>
                     <span className="font-mono tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
                       {settings.wpm} WPM
                     </span>
@@ -276,9 +356,9 @@ export function HeaderBar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between font-medium dark:text-[#F8FAFC]">
-                    <span>Пауза между знаками (Фарнсворт)</span>
+                    <span>{t.header.farnsworthPause}</span>
                     <span className="font-mono tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
-                      +{settings.farnsworthPauseMs} мс
+                      +{settings.farnsworthPauseMs} {t.unitMs}
                     </span>
                   </div>
                   <input
@@ -294,9 +374,9 @@ export function HeaderBar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between font-medium dark:text-[#F8FAFC]">
-                    <span>Частота тона</span>
+                    <span>{t.header.toneFreq}</span>
                     <span className="font-mono tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
-                      {settings.toneHz} Гц
+                      {settings.toneHz} {t.unitHz}
                     </span>
                   </div>
                   <input
@@ -311,7 +391,9 @@ export function HeaderBar({
                 </label>
 
                 <div>
-                  <div className="mb-1.5 font-medium dark:text-[#F8FAFC]">Подсказки и напевы</div>
+                  <div className="mb-1.5 font-medium dark:text-[#F8FAFC]">
+                    {t.header.hintsAndChants}
+                  </div>
                   <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#F3F5F8] p-1 dark:border dark:border-[#2E3A52] dark:bg-[#0D1119]">
                     {hintOptions.map((opt) => (
                       <button
@@ -332,9 +414,9 @@ export function HeaderBar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between font-medium dark:text-[#F8FAFC]">
-                    <span>Граница точка / тире (прямой ключ)</span>
+                    <span>{t.header.keyThreshold}</span>
                     <span className="font-mono tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
-                      {settings.keyThresholdMs} мс
+                      {settings.keyThresholdMs} {t.unitMs}
                     </span>
                   </div>
                   <input
@@ -350,9 +432,9 @@ export function HeaderBar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between font-medium dark:text-[#F8FAFC]">
-                    <span>Пауза фиксации буквы при передаче</span>
+                    <span>{t.header.keyCommitPause}</span>
                     <span className="font-mono tabular-nums text-[#3B5BDB] dark:text-[#93C5FD]">
-                      {settings.letterCommitGapMs} мс
+                      {settings.letterCommitGapMs} {t.unitMs}
                     </span>
                   </div>
                   <input
